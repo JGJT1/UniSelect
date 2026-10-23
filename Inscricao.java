@@ -16,7 +16,6 @@ public class Inscricao {
     this.processoSeletivo = processoSeletivo;
     this.data = LocalDate.now();
     this.status = StatusCandidato.INSCRITO;
-
   }
 
   public void setStatus(StatusCandidato status){

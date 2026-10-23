@@ -12,4 +12,8 @@ public class Avaliador extends Usuario {
   // public Avaliacao avaliar(Aluno aluno, Etapa etapa, double nota){
   //   return new Avaliacao(aluno, etapa, nota);
   // }
+
+  public void setProcessoSeletivo(ProcessoSeletivo processoSeletivo){
+    this.processoSeletivo = processoSeletivo;
+  }
 }

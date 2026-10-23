@@ -15,5 +15,9 @@ public class main {
     Etapa[] etapas = {documentacao};
 
     ProcessoSeletivo processo1 = new ProcessoSeletivo("Bolsa de IC", "Descrição da bolsa de IC", 2, etapas, ProcessoSeletivo.StatusProcesso.ABERTO);
+
+    Inscricao inscricao1 = new Inscricao(aluno1, processo1);
+    Inscricao inscricao2 = new Inscricao(aluno2, processo1);
+    avaliador1.setProcessoSeletivo(processo1);
   }
 }
