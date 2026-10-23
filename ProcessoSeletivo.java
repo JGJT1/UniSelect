@@ -14,13 +14,12 @@ public class ProcessoSeletivo {
   private Etapa[] etapas = new Etapa[4];
   private Inscricao[] inscricoes = new Inscricao[10];
 
-  public ProcessoSeletivo(String titulo, String descricao, int vagas, Etapa[] etapas){
+  public ProcessoSeletivo(String titulo, String descricao, int vagas, Etapa[] etapas, StatusProcesso status){
     this.titulo = titulo;
     this.descricao = descricao;
     this.vagas = vagas;
     this.etapas = etapas;
-
-    
+    this.status = status;
   }
 
   public double calcularNotaFinal(Inscricao inscricao){

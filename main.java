@@ -14,10 +14,6 @@ public class main {
     Etapa documentacao = new Etapa("Documentação", Etapa.tipoEtapa.DOCUMENTOS, 1, 7.0, dataInicio, dataFim);
     Etapa[] etapas = {documentacao};
 
-    ProcessoSeletivo processo1 = new ProcessoSeletivo("Bolsa de IC", "Descrição da bolsa de IC", 2, etapas);
-
-
-
-
+    ProcessoSeletivo processo1 = new ProcessoSeletivo("Bolsa de IC", "Descrição da bolsa de IC", 2, etapas, ProcessoSeletivo.StatusProcesso.ABERTO);
   }
 }
