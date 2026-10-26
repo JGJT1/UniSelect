@@ -1,8 +1,8 @@
 class UniSelect{
 
-	private Aluno[] alunos = new Aluno[10];
-	private Avaliador[] avaliadores = new Avaliador[10];
-	private ProcessoSeletivo[] processos = new ProcessoSeletivo[10];
+	private Aluno[] alunos;
+	private Avaliador[] avaliadores;
+	private ProcessoSeletivo[] processos;
 
 	public UniSelect(Aluno[] alunos, Avaliador[] avaliadores, ProcessoSeletivo[] processos){
 		this.alunos = alunos;
@@ -27,7 +27,25 @@ class UniSelect{
 	}
 
 	public ProcessoSeletivo[] getProcessos() {
-		return processos;
+		return getProcessosVisiveis();
+	}
+
+	private ProcessoSeletivo[] getProcessosVisiveis() {
+		int quantidade = 0;
+		for (ProcessoSeletivo processo : processos) {
+			if (processo != null) {
+				quantidade++;
+			}
+		}
+
+		ProcessoSeletivo[] processosVisiveis = new ProcessoSeletivo[quantidade];
+		int indice = 0;
+		for (ProcessoSeletivo processo : processos) {
+			if (processo != null) {
+				processosVisiveis[indice++] = processo;
+			}
+		}
+		return processosVisiveis;
 	}
 
 	public void setAlunos(Aluno[] alunos) {
@@ -59,8 +77,14 @@ class UniSelect{
 		for(int i = 0; i < processos.length; i++){
 			if(processos[i] == null){
 				processos[i] = processo;
-				break;
+				return;
 			}
 		}
+
+		ProcessoSeletivo[] processosAmpliados =
+			new ProcessoSeletivo[processos.length + 10];
+		System.arraycopy(processos, 0, processosAmpliados, 0, processos.length);
+		processosAmpliados[processos.length] = processo;
+		processos = processosAmpliados;
 	}
 }

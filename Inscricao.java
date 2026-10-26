@@ -1,12 +1,12 @@
 import java.time.LocalDate;
 
 public class Inscricao {
-  public enum StatusCandidato {
+  public enum StatusIncricao {
     INSCRITO, APTO, DESCLASSIFICADO, CLASSIFICADO, CLASSIFICAVEL
   }
 
   private LocalDate data;
-  private StatusCandidato status;
+  private StatusIncricao status;
   private double notaFinal;
   private Aluno aluno;
   private ProcessoSeletivo processoSeletivo;
@@ -15,15 +15,15 @@ public class Inscricao {
     this.aluno = aluno;
     this.processoSeletivo = processoSeletivo;
     this.data = LocalDate.now();
-    this.status = StatusCandidato.INSCRITO;
+    this.status = StatusIncricao.INSCRITO;
   }
 
-  public void setStatus(StatusCandidato status){
+  public StatusIncricao getStatus(){
+    return status;
+  }
+
+  public void setStatus(StatusIncricao status){
     this.status = status;
-  }
-
-  public boolean podeAgendar(){
-    return true;
   }
 
   public double getNotaFinal() {

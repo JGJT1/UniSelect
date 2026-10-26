@@ -11,15 +11,17 @@ public class ProcessoSeletivo {
   private String descricao;
   private int vagas;
   private StatusProcesso status;
+  private Avaliador[] avaliadores = new Avaliador[10];
   private Etapa[] etapas = new Etapa[4];
   private Inscricao[] inscricoes = new Inscricao[10];
 
-  public ProcessoSeletivo(String titulo, String descricao, int vagas, Etapa[] etapas, StatusProcesso status){
+  public ProcessoSeletivo(String titulo, String descricao, int vagas, Etapa[] etapas, StatusProcesso status, Avaliador avaliador){
     this.titulo = titulo;
     this.descricao = descricao;
     this.vagas = vagas;
     this.etapas = etapas;
     this.status = status;
+    this.avaliadores[0] = avaliador;
   }
 
   public double calcularNotaFinal(Inscricao inscricao){
@@ -30,9 +32,15 @@ public class ProcessoSeletivo {
     appendInscricao(aluno);
   }
 
-  // public ResultadoSelecao gerarResultado(){
-  //   return new ResultadoSelecao();
-  // }
+
+  public void addAvaliador(Avaliador avaliador) {
+    for (int i = 0; i < avaliadores.length; i++) {
+      if (avaliadores[i] == null) {
+        avaliadores[i] = avaliador;
+        return;
+      }
+    }
+  }
 
   public String getTitulo() {
     return titulo;
@@ -52,14 +60,24 @@ public class ProcessoSeletivo {
   public void setVagas(int vagas) {
     this.vagas = vagas;
   }
-  public Etapa getEtapas(int i){
+  public StatusProcesso getStatus() {
+    return status;
+  }
+  public void setStatus(StatusProcesso status) {
+    this.status = status;
+  }
+  public Etapa[] getEtapas(){
+    return etapas;
+  }
+  public Etapa getEtapa(int i){
     return etapas[i];
   }
+
   public boolean isPrimeiraEtapa(){
     return getEtapaAtual() == etapas[0];
   }
 
-  private Etapa getEtapaAtual(){
+  public Etapa getEtapaAtual(){
     LocalDate agora = LocalDate.now();
     for (Etapa etapa : etapas) {
       if (etapa != null && etapa.getDataInicio().isBefore(agora) && etapa.getDataFim().isAfter(agora)) {
