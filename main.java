@@ -19,5 +19,7 @@ public class main {
     Inscricao inscricao1 = new Inscricao(aluno1, processo1);
     Inscricao inscricao2 = new Inscricao(aluno2, processo1);
     avaliador1.setProcessoSeletivo(processo1);
+
+    
   }
 }
