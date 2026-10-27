@@ -7,18 +7,18 @@ public class Aluno extends Usuario {
   }
 
   public void inscrever(ProcessoSeletivo processoSeletivo){
-    processoSeletivo.inscrever(this);
-    appendInscricao(processoSeletivo);
+    Inscricao inscricao = processoSeletivo.inscrever(this);
+    appendInscricao(inscricao);
   }
 
   // public Submissao enviarSubmissao(Inscricao inscricao, String texto){
   //   return new Submissao(inscricao, texto);
   // }
 
-  private void appendInscricao(ProcessoSeletivo processoSeletivo) {
+  private void appendInscricao(Inscricao inscricao) {
     for (int i = 0; i < inscricoes.length; i++) {
       if (inscricoes[i] == null) {
-        inscricoes[i] = new Inscricao(this, processoSeletivo);
+        inscricoes[i] = inscricao;
         return;
       }
     }

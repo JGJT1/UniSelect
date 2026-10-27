@@ -1,41 +1,34 @@
 import java.time.LocalDate;
 
-public class Etapa {
-  public enum tipoEtapa {
-    DOCUMENTOS, DINAMICA, ENTREVISTA, PROVA
-  }
+public abstract class Etapa {
 
   private String nome;
-  private tipoEtapa tipo;
   private double peso;
   private double notaMinima;
   private LocalDate dataInicio;
   private LocalDate dataFim;
+  private Inscricao[] inscricoes = new Inscricao[10];
   
-  public Etapa(String nome, tipoEtapa tipo, double peso, double notaMinima, LocalDate dataInicio, LocalDate dataFim){
+  public Etapa(String nome, double peso, LocalDate dataInicio, LocalDate dataFim){
     this.nome = nome;
-    this.tipo = tipo;
     this.peso = peso;
-    this.notaMinima = notaMinima;
     this.dataInicio = dataInicio;
     this.dataFim = dataFim;
   }
 
-  public boolean verificarEliminacao(double nota){
-    return nota < notaMinima;
-  }
+  public abstract double calcularNota();
 
+  public Inscricao[] getInscricoes(){
+    return inscricoes;
+  }
+  public void setInscricoes(Inscricao[] inscricoes){
+    this.inscricoes = inscricoes;
+  }
   public String getNome() {
     return nome;
   }
   public void setNome(String nome) {
     this.nome = nome;
-  }
-  public tipoEtapa getTipo() {
-    return tipo;
-  }
-  public void setTipo(tipoEtapa tipo) {
-    this.tipo = tipo;
   }
   public double getPeso() {
     return peso;

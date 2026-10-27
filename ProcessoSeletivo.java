@@ -28,8 +28,10 @@ public class ProcessoSeletivo {
     return 0;
   }
 
-  public void inscrever(Aluno aluno) {
-    appendInscricao(aluno);
+  public Inscricao inscrever(Aluno aluno) {
+    Inscricao inscricao = new Inscricao(aluno, this);
+    appendInscricao(inscricao);
+    return inscricao;
   }
 
 
@@ -91,10 +93,9 @@ public class ProcessoSeletivo {
     return inscricoes;
   }
 
-  private void appendInscricao(Aluno aluno) {
+  private void appendInscricao(Inscricao inscricao) {
     for (int i = 0; i < inscricoes.length; i++) {
       if (inscricoes[i] == null) {
-        Inscricao inscricao = new Inscricao(aluno, this);
         inscricoes[i] = inscricao;
         return;
       }

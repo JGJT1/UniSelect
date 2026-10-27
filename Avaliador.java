@@ -28,4 +28,8 @@ public class Avaliador extends Usuario {
   public ProcessoSeletivo[] getProcessosSeletivo() {
     return processoSeletivo;
   }
+
+  public void setNotaEtapa(Inscricao inscricao, Etapa etapa, double[] nota){
+    inscricao.setNotaEtapa(etapa, nota);
+  }
 }
