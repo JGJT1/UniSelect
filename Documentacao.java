@@ -15,4 +15,8 @@ public class Documentacao extends Etapa {
   public double calcularNota(){
     return 0;
   }
+
+  public OpcoesDocumentos[] getDocumentosExigidos() {
+    return documentosExigidos;
+  }
 }

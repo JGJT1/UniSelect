@@ -1,5 +1,4 @@
 import java.time.LocalDate;
-import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.regex.Matcher;
@@ -9,8 +8,6 @@ public class Inscricao {
   public enum StatusIncricao {
     INSCRITO, APTO, DESCLASSIFICADO, CLASSIFICADO, CLASSIFICAVEL
   }
-
-  private static final EnumSet<Documentacao.OpcoesDocumentos> OPCOES_SEM_IRA = EnumSet.complementOf(EnumSet.of(Documentacao.OpcoesDocumentos.IRA));
 
   private LocalDate data;
   private StatusIncricao status;
@@ -26,14 +23,22 @@ public class Inscricao {
     this.processoSeletivo = processoSeletivo;
     this.data = LocalDate.now();
     this.status = StatusIncricao.INSCRITO;
-    this.consolidado = new HashMap<>(); // Não esqueça de inicializar o Map
-    this.notasPorEtapa = new HashMap<>();
+    this.consolidado = new HashMap<>();
+    for (Documentacao.OpcoesDocumentos opcao : Documentacao.OpcoesDocumentos.values()) {
+      this.consolidado.put(opcao, new HashMap<>());
+    }
+    this.notasPorEtapa = new HashMap<Etapa, double[]>();
   }
 
   public void enviarDocumentos(String[] documentos) {
     int i = 0;
 
-    for (Documentacao.OpcoesDocumentos opcao : OPCOES_SEM_IRA) {
+    Documentacao documentacao = getEtapaDocumentacao();
+    for (Documentacao.OpcoesDocumentos opcao : documentacao.getDocumentosExigidos()) {
+      if (opcao == Documentacao.OpcoesDocumentos.IRA) {
+        continue;
+      }
+
       String textoDocumento = documentos[i];
 
       Map<String, Double> infoDocumento = new HashMap<>();
@@ -55,8 +60,71 @@ public class Inscricao {
 
     if (buscador.find()) {
       this.ira = Double.parseDouble(buscador.group(1));
+      validarIra();
     } else {
       System.err.println("Aviso: Valor do IRA não encontrado no Histórico!");
+    }
+  }
+
+  public void setNotaDocumentacao(double[] nota) {
+    int i = 0;
+    Documentacao documentacao = getEtapaDocumentacao();
+    for (Documentacao.OpcoesDocumentos opcao : documentacao.getDocumentosExigidos()) {
+      if (opcao == Documentacao.OpcoesDocumentos.IRA) {
+        continue;
+      }
+
+      Map<String, Double> infoDocumento = consolidado.get(opcao);
+      String documento = infoDocumento.keySet().iterator().next();
+      infoDocumento.put(documento, nota[i]);
+      i++;
+    }
+    double media = mediaDocumentos();
+
+    setNotaEtapa(documentacao, new double[]{media});
+  }
+
+  private double mediaDocumentos() {
+    double soma = 0;
+    int cont = 0;
+
+    for (Documentacao.OpcoesDocumentos opcao : getEtapaDocumentacao().getDocumentosExigidos()) {
+      if (opcao == Documentacao.OpcoesDocumentos.IRA) {
+        continue;
+      }
+
+      Map<String, Double> infoDocumento = consolidado.get(opcao);
+      if (infoDocumento.isEmpty()) {
+        continue;
+      }
+
+      Double nota = infoDocumento.values().iterator().next();
+      if (nota != null) {
+        soma += nota;
+        cont++;
+      }
+    }
+    return cont > 0 ? soma / cont : 0;
+  }
+
+  private Documentacao getEtapaDocumentacao() {
+    for (Etapa etapa : processoSeletivo.getEtapas()) {
+      if (etapa instanceof Documentacao) {
+        return (Documentacao) etapa;
+      }
+    }
+
+    throw new IllegalStateException("O processo seletivo não possui etapa de Documentação.");
+  }
+
+  private void validarIra() {
+    Documentacao documentacao = getEtapaDocumentacao();
+    for (Documentacao.OpcoesDocumentos opcao : documentacao.getDocumentosExigidos()) {
+      if (opcao == Documentacao.OpcoesDocumentos.IRA
+          && ira < documentacao.getNotaMinima()) {
+        this.status = StatusIncricao.DESCLASSIFICADO;
+        return;
+      }
     }
   }
 
@@ -86,6 +154,10 @@ public class Inscricao {
   }
   public double getIra() {
     return ira;
+  }
+
+  public Map<Etapa, double[]> getNotasPorEtapa() {
+    return notasPorEtapa;
   }
 
   public void setNotaEtapa(Etapa etapa, double[] nota) {

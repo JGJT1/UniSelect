@@ -1,5 +1,5 @@
 public class Avaliador extends Usuario {
-  private ProcessoSeletivo[] processoSeletivo = new ProcessoSeletivo[10];
+  private ProcessoSeletivo[] processosSeletivos = new ProcessoSeletivo[10];
   
   public Avaliador(String nome, String email, String senha){
     super(nome, email, senha);
@@ -17,19 +17,31 @@ public class Avaliador extends Usuario {
   }
 
   private void appendProcesso(ProcessoSeletivo processo) {
-    for (int i = 0; i < processoSeletivo.length; i++) {
-      if (processoSeletivo[i] == null) {
-        processoSeletivo[i] = processo;
+    for (int i = 0; i < processosSeletivos.length; i++) {
+      if (processosSeletivos[i] == null) {
+        processosSeletivos[i] = processo;
         return;
       }
     }
   }
 
-  public ProcessoSeletivo[] getProcessosSeletivo() {
-    return processoSeletivo;
+  public ProcessoSeletivo[] getProcessosSeletivos() {
+    return processosSeletivos;
   }
 
   public void setNotaEtapa(Inscricao inscricao, Etapa etapa, double[] nota){
     inscricao.setNotaEtapa(etapa, nota);
+  }
+
+  public void avaliarInscricao(Inscricao inscricao, double[] nota){
+    for (Etapa etapa : inscricao.getProcessoSeletivo().getEtapas()){
+      if (etapa == null){
+        continue;
+      }
+
+      if (etapa instanceof Documentacao){
+        inscricao.setNotaDocumentacao(nota);
+      }
+    }
   }
 }
