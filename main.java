@@ -70,6 +70,7 @@ public class main {
     }
 
     printAll(uniSelect);
+    InterfaceSwing.abrir(uniSelect);
   }
 
   private static void printAll(UniSelect uniSelect) {
