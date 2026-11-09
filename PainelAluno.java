@@ -111,8 +111,6 @@ public class PainelAluno extends JPanel {
   private JButton criarBotao(String texto) {
     JButton botao = new JButton(texto);
     botao.setFocusPainted(false);
-    botao.setBackground(new Color(24, 94, 224));
-    botao.setForeground(Color.WHITE);
     return botao;
   }
 

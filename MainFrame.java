@@ -1,7 +1,9 @@
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.Color;
 import java.awt.FlowLayout;
 import java.awt.Dimension;
+import javax.swing.BorderFactory;
 import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -19,6 +21,8 @@ public class MainFrame extends JFrame {
     this.uniSelect = uniSelect;
     this.cardLayout = new CardLayout();
     this.areaCentral = new JPanel(cardLayout);
+    this.areaCentral.setBackground(Color.WHITE);
+    getContentPane().setBackground(Color.WHITE);
 
     setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
     setLayout(new BorderLayout());
@@ -37,6 +41,8 @@ public class MainFrame extends JFrame {
 
   private JPanel criarCabecalho() {
     JPanel cabecalho = new JPanel(new FlowLayout(FlowLayout.LEFT));
+    cabecalho.setBackground(Color.WHITE);
+    cabecalho.setBorder(BorderFactory.createEmptyBorder(16, 24, 16, 24));
     cabecalho.add(new JLabel("Usuário:"));
 
     JComboBox<UsuarioMock> usuarios = new JComboBox<>();
@@ -73,6 +79,8 @@ public class MainFrame extends JFrame {
 
   private JPanel criarPainelInicial() {
     JPanel painel = new JPanel(new BorderLayout());
+    painel.setBackground(Color.WHITE);
+    painel.setBorder(BorderFactory.createEmptyBorder(32, 24, 32, 24));
     painel.add(new JLabel("Selecione um usuário para começar.", JLabel.CENTER), BorderLayout.CENTER);
     return painel;
   }

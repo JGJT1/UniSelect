@@ -1,7 +1,14 @@
 import java.time.LocalDate;
+import javax.swing.UIManager;
 
 public class Main {
   public static void main(String[] args) {
+    try {
+      UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
+    } catch (Exception erro) {
+      System.err.println("Não foi possível aplicar o LookAndFeel do sistema: " + erro.getMessage());
+    }
+
     Aluno aluno = new Aluno("João", "joao@email.com", "senha");
     Avaliador avaliador = new Avaliador("Prof. Silva", "silva@email.com", "senha");
     UniSelect uniSelect = new UniSelect(

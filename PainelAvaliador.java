@@ -29,6 +29,7 @@ public class PainelAvaliador extends JPanel {
     super(new BorderLayout(8, 8));
     this.uniSelect = uniSelect;
     this.avaliador = avaliador;
+    setBackground(Color.WHITE);
     setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
 
     JTabbedPane abas = new JTabbedPane();
@@ -42,7 +43,7 @@ public class PainelAvaliador extends JPanel {
 
   private JPanel criarPainelCards() {
     JPanel painel = new JPanel();
-    painel.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+    painel.setBorder(BorderFactory.createEmptyBorder(24, 24, 24, 24));
     painel.setLayout(new LayoutFluxo(FlowLayout.LEFT, 18, 18));
     painel.setBackground(new Color(245, 246, 248));
     return painel;
@@ -51,6 +52,7 @@ public class PainelAvaliador extends JPanel {
   private CartaoArredondado criarCartaoBase() {
     CartaoArredondado cartao = new CartaoArredondado();
     cartao.setLayout(new BorderLayout(8, 8));
+    cartao.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
     return cartao;
   }
 
@@ -219,8 +221,6 @@ public class PainelAvaliador extends JPanel {
   private JButton criarBotao(String texto) {
     JButton botao = new JButton(texto);
     botao.setFocusPainted(false);
-    botao.setBackground(new Color(24, 94, 224));
-    botao.setForeground(Color.WHITE);
     return botao;
   }
 
