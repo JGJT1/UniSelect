@@ -7,12 +7,16 @@ import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -21,6 +25,10 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 
 public class PainelAvaliador extends JPanel {
+  private static final DateTimeFormatter FORMATO_DATA_ENTRADA = DateTimeFormatter
+    .ofPattern("dd/MM/uuuu")
+    .withResolverStyle(ResolverStyle.STRICT);
+
   private final UniSelect uniSelect;
   private final Avaliador avaliador;
   private final JPanel processosCards;
@@ -47,7 +55,7 @@ public class PainelAvaliador extends JPanel {
       new JScrollPane(processosCards)), "processos");
     areaSecoes.add(criarSecao("Criar processo",
       "Configure as informações iniciais e a etapa de documentação.",
-      criarAbaCriacao()), "criar");
+      new JScrollPane(criarAbaCriacao())), "criar");
     areaConteudo.add(areaSecoes, "lista");
     add(areaConteudo, BorderLayout.CENTER);
     atualizarProcessos();
@@ -391,16 +399,20 @@ public class PainelAvaliador extends JPanel {
       BorderFactory.createEmptyBorder(8, 8, 8, 8)
     ));
     JTextField vagas = new JTextField(8);
+    ConfiguracaoEtapaDocumentacao configuracaoEtapa = new ConfiguracaoEtapaDocumentacao();
     adicionarCampo(painel, c, 0, "Título:", titulo);
     adicionarCampo(painel, c, 1, "Descrição (opcional):", new JScrollPane(descricao));
     adicionarCampo(painel, c, 2, "Vagas:", vagas);
+    adicionarCampo(painel, c, 3, "Etapa:", configuracaoEtapa);
     JButton salvar = criarBotao("Salvar");
     TemaUniSelect.estilizarBotaoPrimario(salvar);
     c.gridx = 1;
-    c.gridy = 3;
+    c.gridy = 4;
     c.fill = GridBagConstraints.NONE;
+    c.weightx = 0;
     painel.add(salvar, c);
-    salvar.addActionListener(evento -> salvarProcesso(titulo, descricao, vagas));
+    salvar.addActionListener(evento ->
+      salvarProcesso(titulo, descricao, vagas, configuracaoEtapa));
     return painel;
   }
 
@@ -408,33 +420,36 @@ public class PainelAvaliador extends JPanel {
       String rotulo, java.awt.Component campo) {
     c.gridx = 0;
     c.gridy = linha;
+    c.weightx = 0;
     painel.add(new JLabel(rotulo), c);
     c.gridx = 1;
+    c.weightx = 1;
     painel.add(campo, c);
   }
 
-  private void salvarProcesso(JTextField titulo, JTextArea descricao, JTextField vagas) {
+  private void salvarProcesso(JTextField titulo, JTextArea descricao, JTextField vagas,
+      ConfiguracaoEtapaDocumentacao configuracaoEtapa) {
     int quantidade;
     try {
       quantidade = Integer.parseInt(vagas.getText().trim());
     } catch (NumberFormatException erro) {
-      JOptionPane.showMessageDialog(this, "Informe um número válido de vagas.");
+      JOptionPane.showMessageDialog(this, "Informe um número válido de vagas.",
+        "Criar processo", JOptionPane.ERROR_MESSAGE);
       return;
     }
     if (titulo.getText().trim().isEmpty() || quantidade <= 0) {
-      JOptionPane.showMessageDialog(this, "Título e vagas devem ser preenchidos corretamente.");
+      JOptionPane.showMessageDialog(this, "Título e vagas devem ser preenchidos corretamente.",
+        "Criar processo", JOptionPane.ERROR_MESSAGE);
       return;
     }
-    Documentacao documentacao = new Documentacao(
-      1.0, LocalDate.now().minusDays(1), LocalDate.now().plusDays(30),
-      new Documentacao.OpcoesDocumentos[] {
-        Documentacao.OpcoesDocumentos.IRA,
-        Documentacao.OpcoesDocumentos.HISTORICO,
-        Documentacao.OpcoesDocumentos.CV,
-        Documentacao.OpcoesDocumentos.CI
-      }
-    );
-    documentacao.setNotaMinima(7.0);
+    Documentacao documentacao;
+    try {
+      documentacao = configuracaoEtapa.criarEtapa();
+    } catch (IllegalArgumentException erro) {
+      JOptionPane.showMessageDialog(this, erro.getMessage(),
+        "Configuração da etapa", JOptionPane.ERROR_MESSAGE);
+      return;
+    }
     ProcessoSeletivo processo = avaliador.criarProcessoSeletivo(
       titulo.getText().trim(), descricao.getText().trim(), quantidade,
       new Etapa[] {documentacao}, ProcessoSeletivo.StatusProcesso.ABERTO
@@ -443,8 +458,113 @@ public class PainelAvaliador extends JPanel {
     titulo.setText("");
     descricao.setText("");
     vagas.setText("");
+    configuracaoEtapa.limpar();
     atualizarProcessos();
     JOptionPane.showMessageDialog(this, "Processo salvo com etapa de Documentação.");
+  }
+
+  private class ConfiguracaoEtapaDocumentacao extends JPanel {
+    private final JTextField peso = new JTextField("1.0", 8);
+    private final JTextField notaMinima = new JTextField("7.0", 8);
+    private final JTextField dataInicio = new JTextField(
+      LocalDate.now().minusDays(1).format(FORMATO_DATA_ENTRADA), 10);
+    private final JTextField dataFim = new JTextField(
+      LocalDate.now().plusDays(30).format(FORMATO_DATA_ENTRADA), 10);
+    private final JCheckBox incluirIra = new JCheckBox("IRA", true);
+    private final JCheckBox incluirHistorico = new JCheckBox("Histórico", true);
+    private final JCheckBox incluirCv = new JCheckBox("CV", true);
+    private final JCheckBox incluirCi = new JCheckBox("CI", true);
+
+    private ConfiguracaoEtapaDocumentacao() {
+      super(new GridBagLayout());
+      setBackground(TemaUniSelect.BRANCO);
+      setBorder(BorderFactory.createCompoundBorder(
+        BorderFactory.createLineBorder(TemaUniSelect.BORDA),
+        BorderFactory.createEmptyBorder(10, 10, 10, 10)
+      ));
+
+      GridBagConstraints c = new GridBagConstraints();
+      c.insets = new Insets(3, 3, 3, 3);
+      c.anchor = GridBagConstraints.WEST;
+      c.fill = GridBagConstraints.HORIZONTAL;
+      adicionarCampo(this, c, 0, "Peso:", peso);
+      adicionarCampo(this, c, 1, "Nota mínima (0–10):", notaMinima);
+      adicionarCampo(this, c, 2, "Data de início (dd/MM/yyyy):", dataInicio);
+      adicionarCampo(this, c, 3, "Data de término (dd/MM/yyyy):", dataFim);
+
+      JPanel documentos = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+      documentos.setOpaque(false);
+      documentos.add(incluirIra);
+      documentos.add(incluirHistorico);
+      documentos.add(incluirCv);
+      documentos.add(incluirCi);
+      adicionarCampo(this, c, 4, "Documentos exigidos:", documentos);
+    }
+
+    private Documentacao criarEtapa() {
+      final double pesoEtapa;
+      final double notaMinimaEtapa;
+      final LocalDate inicio;
+      final LocalDate fim;
+      try {
+        pesoEtapa = Double.parseDouble(peso.getText().trim().replace(',', '.'));
+        notaMinimaEtapa = Double.parseDouble(notaMinima.getText().trim().replace(',', '.'));
+        inicio = LocalDate.parse(dataInicio.getText().trim(), FORMATO_DATA_ENTRADA);
+        fim = LocalDate.parse(dataFim.getText().trim(), FORMATO_DATA_ENTRADA);
+      } catch (NumberFormatException | DateTimeParseException erro) {
+        throw new IllegalArgumentException(
+          "Confira o peso, a nota mínima e as datas no formato dd/MM/yyyy.");
+      }
+
+      if (Double.isNaN(pesoEtapa) || Double.isInfinite(pesoEtapa) || pesoEtapa <= 0) {
+        throw new IllegalArgumentException("O peso da etapa deve ser um número maior que zero.");
+      }
+      if (Double.isNaN(notaMinimaEtapa) || Double.isInfinite(notaMinimaEtapa)
+          || notaMinimaEtapa < 0 || notaMinimaEtapa > 10) {
+        throw new IllegalArgumentException("A nota mínima deve estar entre 0 e 10.");
+      }
+      if (fim.isBefore(inicio)) {
+        throw new IllegalArgumentException("A data de término não pode ser anterior à data de início.");
+      }
+
+      List<Documentacao.OpcoesDocumentos> documentos = new ArrayList<>();
+      if (incluirIra.isSelected()) {
+        documentos.add(Documentacao.OpcoesDocumentos.IRA);
+      }
+      if (incluirHistorico.isSelected()) {
+        documentos.add(Documentacao.OpcoesDocumentos.HISTORICO);
+      }
+      if (incluirCv.isSelected()) {
+        documentos.add(Documentacao.OpcoesDocumentos.CV);
+      }
+      if (incluirCi.isSelected()) {
+        documentos.add(Documentacao.OpcoesDocumentos.CI);
+      }
+      if (documentos.isEmpty()) {
+        throw new IllegalArgumentException("Selecione ao menos um documento exigido.");
+      }
+      if (incluirIra.isSelected() && !incluirHistorico.isSelected()) {
+        throw new IllegalArgumentException("Para exigir o IRA, também é necessário exigir o Histórico.");
+      }
+
+      Documentacao etapa = new Documentacao(
+        pesoEtapa, inicio, fim,
+        documentos.toArray(new Documentacao.OpcoesDocumentos[0])
+      );
+      etapa.setNotaMinima(notaMinimaEtapa);
+      return etapa;
+    }
+
+    private void limpar() {
+      peso.setText("1.0");
+      notaMinima.setText("7.0");
+      dataInicio.setText(LocalDate.now().minusDays(1).format(FORMATO_DATA_ENTRADA));
+      dataFim.setText(LocalDate.now().plusDays(30).format(FORMATO_DATA_ENTRADA));
+      incluirIra.setSelected(true);
+      incluirHistorico.setSelected(true);
+      incluirCv.setSelected(true);
+      incluirCi.setSelected(true);
+    }
   }
 
   private List<ProcessoSeletivo> processosDoAvaliador() {
