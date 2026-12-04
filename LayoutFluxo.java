@@ -22,7 +22,11 @@ public class LayoutFluxo extends FlowLayout {
     synchronized (alvo.getTreeLock()) {
       int larguraDisponivel = alvo.getWidth();
       if (larguraDisponivel <= 0) {
-        larguraDisponivel = 900;
+        Container pai = alvo.getParent();
+        larguraDisponivel = pai == null ? 640 : pai.getWidth();
+        if (larguraDisponivel <= 0) {
+          larguraDisponivel = 640;
+        }
       }
 
       Insets margens = alvo.getInsets();

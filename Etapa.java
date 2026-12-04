@@ -1,6 +1,8 @@
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 
 public abstract class Etapa {
+  private static final DateTimeFormatter FORMATO_DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
   private String nome;
   private double peso;
@@ -45,11 +47,17 @@ public abstract class Etapa {
   public LocalDate getDataInicio(){
     return dataInicio;
   }
+  public String getDataInicioFormatada() {
+    return dataInicio.format(FORMATO_DATA);
+  }
   public void setDataInicio(LocalDate dataInicio){
     this.dataInicio = dataInicio;
   }
   public LocalDate getDataFim(){
     return dataFim;
+  }
+  public String getDataFimFormatada() {
+    return dataFim.format(FORMATO_DATA);
   }
   public void setDataFim(LocalDate dataFim){
     this.dataFim = dataFim;

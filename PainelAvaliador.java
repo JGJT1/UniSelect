@@ -1,4 +1,5 @@
 import java.awt.BorderLayout;
+import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.FlowLayout;
 import java.awt.GridBagConstraints;
@@ -8,13 +9,14 @@ import java.awt.Insets;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import javax.swing.BorderFactory;
+import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
-import javax.swing.JTabbedPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 
@@ -22,8 +24,11 @@ public class PainelAvaliador extends JPanel {
   private final UniSelect uniSelect;
   private final Avaliador avaliador;
   private final JPanel processosCards;
-  private final JPanel areaInterna;
-  private final List<ProcessoSeletivo> processosDoAvaliador = new ArrayList<>();
+  private final CardLayout layoutConteudo;
+  private final JPanel areaConteudo;
+  private final CardLayout layoutSecoes;
+  private final JPanel areaSecoes;
+  private String secaoAtual = "processos";
 
   public PainelAvaliador(UniSelect uniSelect, Avaliador avaliador) {
     super(new BorderLayout(8, 8));
@@ -32,20 +37,49 @@ public class PainelAvaliador extends JPanel {
     setBackground(Color.WHITE);
     setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
 
-    JTabbedPane abas = new JTabbedPane();
+    layoutConteudo = new CardLayout();
+    areaConteudo = new JPanel(layoutConteudo);
     processosCards = criarPainelCards();
-    areaInterna = new JPanel(new BorderLayout());
-    abas.addTab("Gerenciar Processos", new JScrollPane(processosCards));
-    abas.addTab("Criar Processo", criarAbaCriacao());
-    add(abas, BorderLayout.CENTER);
+    layoutSecoes = new CardLayout();
+    areaSecoes = new JPanel(layoutSecoes);
+    areaSecoes.add(criarSecao("Processos seletivos",
+      "Acesse um processo para acompanhar as inscrições e avaliações.",
+      new JScrollPane(processosCards)), "processos");
+    areaSecoes.add(criarSecao("Criar processo",
+      "Configure as informações iniciais e a etapa de documentação.",
+      criarAbaCriacao()), "criar");
+    areaConteudo.add(areaSecoes, "lista");
+    add(areaConteudo, BorderLayout.CENTER);
     atualizarProcessos();
   }
 
+  private JPanel criarSecao(String titulo, String descricao, java.awt.Component conteudo) {
+    JPanel secao = new JPanel(new BorderLayout(0, 18));
+    secao.setBackground(TemaUniSelect.FUNDO);
+    JPanel cabecalho = new JPanel();
+    cabecalho.setOpaque(false);
+    cabecalho.setLayout(new BoxLayout(cabecalho, BoxLayout.Y_AXIS));
+    JLabel tituloLabel = new JLabel(titulo);
+    TemaUniSelect.estilizarTitulo(tituloLabel);
+    JLabel descricaoLabel = new JLabel(descricao);
+    descricaoLabel.setForeground(TemaUniSelect.TEXTO_SECUNDARIO);
+    cabecalho.add(tituloLabel);
+    cabecalho.add(javax.swing.Box.createVerticalStrut(6));
+    cabecalho.add(descricaoLabel);
+    if (conteudo instanceof JScrollPane) {
+      JScrollPane rolagem = (JScrollPane) conteudo;
+      rolagem.setBorder(BorderFactory.createEmptyBorder());
+      rolagem.getViewport().setBackground(TemaUniSelect.FUNDO);
+    }
+    secao.add(cabecalho, BorderLayout.NORTH);
+    secao.add(conteudo, BorderLayout.CENTER);
+    return secao;
+  }
+
   private JPanel criarPainelCards() {
-    JPanel painel = new JPanel();
+    JPanel painel = new PainelFluxo();
     painel.setBorder(BorderFactory.createEmptyBorder(24, 24, 24, 24));
-    painel.setLayout(new LayoutFluxo(FlowLayout.LEFT, 18, 18));
-    painel.setBackground(new Color(245, 246, 248));
+    painel.setBackground(TemaUniSelect.FUNDO);
     return painel;
   }
 
@@ -57,25 +91,22 @@ public class PainelAvaliador extends JPanel {
   }
 
   private void atualizarProcessos() {
-    processosDoAvaliador.clear();
     processosCards.removeAll();
-    for (ProcessoSeletivo processo : avaliador.getProcessosSeletivos()) {
-      if (processo != null) {
-        processosDoAvaliador.add(processo);
-        CartaoArredondado cartao = criarCartaoBase();
-        JPanel dados = new JPanel(new GridLayout(0, 1));
-        dados.setOpaque(false);
-        dados.add(titulo(processo.getTitulo()));
-        dados.add(new JLabel("<html><font color='#667085'>"
-          + quebrarTexto(descricao(processo), 42) + "</font></html>"));
-        dados.add(new JLabel("Vagas: " + processo.getVagas()));
-        dados.add(new JLabel("<html><font color='#14804A'>● " + processo.getStatus() + "</font></html>"));
-        cartao.add(dados, BorderLayout.CENTER);
-        JButton entrar = criarBotao("Entrar no processo");
-        entrar.addActionListener(evento -> abrirProcesso(processo));
-        cartao.add(entrar, BorderLayout.SOUTH);
-        processosCards.add(cartao);
-      }
+    for (ProcessoSeletivo processo : processosDoAvaliador()) {
+      CartaoArredondado cartao = criarCartaoBase();
+      JPanel dados = new JPanel(new GridLayout(0, 1));
+      dados.setOpaque(false);
+      dados.add(titulo(processo.getTitulo()));
+      dados.add(new JLabel("<html><font color='#667085'>"
+        + quebrarTexto(descricao(processo), 42) + "</font></html>"));
+      dados.add(new JLabel("Vagas: " + processo.getVagas()));
+      dados.add(new JLabel("Status: " + processo.getStatus()));
+      cartao.add(dados, BorderLayout.CENTER);
+      JButton entrar = criarBotao("Entrar no processo");
+      TemaUniSelect.estilizarBotaoPrimario(entrar);
+      entrar.addActionListener(evento -> abrirProcesso(processo));
+      cartao.add(entrar, BorderLayout.SOUTH);
+      processosCards.add(cartao);
     }
     if (processosCards.getComponentCount() == 0) {
       processosCards.add(new JLabel("Nenhum processo criado por este avaliador."));
@@ -85,75 +116,286 @@ public class PainelAvaliador extends JPanel {
   }
 
   private void abrirProcesso(ProcessoSeletivo processo) {
-    areaInterna.removeAll();
-    JPanel cabecalho = new JPanel(new BorderLayout(8, 8));
-    JButton voltar = new JButton("Voltar aos processos");
-    voltar.addActionListener(evento -> mostrarListaProcessos());
+    JPanel detalhes = new JPanel(new BorderLayout(12, 12));
+    detalhes.setBackground(Color.WHITE);
+    detalhes.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
+
+    JPanel cabecalho = new JPanel(new BorderLayout());
+    cabecalho.setOpaque(false);
+    JButton voltar = criarBotao("Voltar aos processos");
+    voltar.addActionListener(evento -> mostrarLista());
     cabecalho.add(voltar, BorderLayout.WEST);
-    cabecalho.add(new JLabel("<html><b>" + processo.getTitulo() + "</b></html>"), BorderLayout.CENTER);
-    areaInterna.add(cabecalho, BorderLayout.NORTH);
+    cabecalho.add(titulo(processo.getTitulo()), BorderLayout.CENTER);
+    detalhes.add(cabecalho, BorderLayout.NORTH);
 
-    JPanel conteudo = criarPainelCards();
-    JPanel resumo = criarCartaoBase();
-    JPanel dados = new JPanel(new GridLayout(0, 1));
-    dados.setOpaque(false);
-    dados.add(new JLabel("Descrição: " + descricao(processo)));
-    dados.add(new JLabel("Vagas: " + processo.getVagas()));
-    dados.add(new JLabel("Status: " + processo.getStatus()));
-    resumo.add(dados, BorderLayout.CENTER);
-    conteudo.add(resumo);
+    JPanel conteudo = new JPanel();
+    conteudo.setOpaque(false);
+    conteudo.setLayout(new BoxLayout(conteudo, BoxLayout.Y_AXIS));
+    conteudo.add(new JLabel("Descrição: " + descricao(processo)));
+    conteudo.add(new JLabel("Vagas: " + processo.getVagas()
+      + " | Status: " + processo.getStatus()));
+    conteudo.add(criarEtapas(processo));
+    Etapa etapaAtual = processo.getEtapaAtual();
+    if (etapaAtual == null) {
+      conteudo.add(new JLabel("O domínio não identificou uma etapa ativa para a data atual."));
+    } else {
+      conteudo.add(new JLabel("Etapa atual: " + etapaAtual.getNome()));
+    }
+    conteudo.add(new JLabel("Candidatos inscritos:"));
 
+    boolean encontrou = false;
     for (Inscricao inscricao : processo.getInscricoes()) {
       if (inscricao != null) {
-        CartaoArredondado inscricaoCard = criarCartaoBase();
-        JPanel dadosInscricao = new JPanel(new GridLayout(0, 1));
-        dadosInscricao.setOpaque(false);
-        dadosInscricao.add(titulo("Aluno: " + inscricao.getAluno().getNome()));
-        dadosInscricao.add(new JLabel("<html><font color='#344054'>● Status: "
-          + inscricao.getStatus() + "</font></html>"));
-        dadosInscricao.add(new JLabel("Documentos enviados: " + documentosEnviados(inscricao)));
-        inscricaoCard.add(dadosInscricao, BorderLayout.CENTER);
-        conteudo.add(inscricaoCard);
+        conteudo.add(criarCartaoAluno(inscricao, processo, etapaAtual));
+        encontrou = true;
       }
     }
-    if (processo.getInscricoes()[0] == null) {
+    if (!encontrou) {
       conteudo.add(new JLabel("Nenhuma inscrição recebida."));
     }
-    areaInterna.add(new JScrollPane(conteudo), BorderLayout.CENTER);
-    setLayout(new BorderLayout());
-    removeAll();
-    add(areaInterna, BorderLayout.CENTER);
+    JScrollPane rolagem = new JScrollPane(conteudo);
+    rolagem.setBorder(BorderFactory.createEmptyBorder());
+    rolagem.getViewport().setBackground(TemaUniSelect.FUNDO);
+    detalhes.add(rolagem, BorderLayout.CENTER);
+    removerCard(areaConteudo, "processo");
+    detalhes.setName("processo");
+    areaConteudo.add(detalhes, "processo");
+    layoutConteudo.show(areaConteudo, "processo");
     revalidate();
     repaint();
   }
 
-  private void mostrarListaProcessos() {
-    removeAll();
-    JTabbedPane abas = new JTabbedPane();
-    abas.addTab("Gerenciar Processos", new JScrollPane(processosCards));
-    abas.addTab("Criar Processo", criarAbaCriacao());
-    add(abas, BorderLayout.CENTER);
+  private JPanel criarEtapas(ProcessoSeletivo processo) {
+    JPanel painel = new JPanel();
+    painel.setLayout(new BoxLayout(painel, BoxLayout.Y_AXIS));
+    painel.setBackground(TemaUniSelect.BRANCO);
+    painel.setBorder(BorderFactory.createTitledBorder("Etapas"));
+    int indice = 1;
+    for (Etapa etapa : processo.getEtapas()) {
+      if (etapa == null) {
+        continue;
+      }
+      boolean atual = etapa == processo.getEtapaAtual();
+      JPanel linha = new JPanel(new BorderLayout(12, 0));
+      linha.setOpaque(true);
+      linha.setBackground(atual ? TemaUniSelect.ROXO_CLARO : TemaUniSelect.BRANCO);
+      linha.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+      JLabel numero = new JLabel(String.valueOf(indice++), JLabel.CENTER);
+      numero.setOpaque(true);
+      numero.setBackground(atual ? TemaUniSelect.ROXO : TemaUniSelect.FUNDO);
+      numero.setForeground(atual ? Color.WHITE : TemaUniSelect.TEXTO_SECUNDARIO);
+      numero.setBorder(BorderFactory.createEmptyBorder(5, 9, 5, 9));
+      JPanel info = new JPanel(new GridLayout(0, 1, 3, 3));
+      info.setOpaque(false);
+      info.add(new JLabel(etapa.getNome() + (atual ? "  •  ETAPA ATUAL" : "")));
+      info.add(new JLabel("Período: " + etapa.getDataInicioFormatada()
+        + " até " + etapa.getDataFimFormatada()));
+      info.add(new JLabel("Peso: " + etapa.getPeso()));
+      if (etapa instanceof Documentacao) {
+        info.add(new JLabel("Nota mínima da etapa: " + etapa.getNotaMinima()));
+        info.add(new JLabel("Nota mínima do IRA: " + etapa.getNotaMinima()
+          + " (o modelo reutiliza o limite da etapa)"));
+        info.add(new JLabel("Documentos: "
+          + java.util.Arrays.toString(((Documentacao) etapa).getDocumentosExigidos())));
+      } else {
+        info.add(new JLabel("Nota mínima: " + etapa.getNotaMinima()));
+      }
+      linha.add(numero, BorderLayout.WEST);
+      linha.add(info, BorderLayout.CENTER);
+      linha.setAlignmentX(LEFT_ALIGNMENT);
+      painel.add(linha);
+      painel.add(javax.swing.Box.createVerticalStrut(6));
+    }
+    return painel;
+  }
+
+  private JPanel criarCartaoAluno(Inscricao inscricao, ProcessoSeletivo processo,
+      Etapa etapaAtual) {
+    CartaoArredondado cartao = criarCartaoBase();
+    JPanel dados = new JPanel(new GridLayout(0, 1));
+    dados.setOpaque(false);
+    dados.add(titulo(inscricao.getAluno().getNome()));
+    dados.add(new JLabel("Status: " + inscricao.getStatus()));
+    dados.add(new JLabel("Documentos enviados: " + documentosEnviados(inscricao)));
+    dados.add(new JLabel("Nota final: não calculada pelo modelo atual"));
+    cartao.add(dados, BorderLayout.CENTER);
+    if (etapaAtual instanceof Documentacao && todosDocumentosEnviados(inscricao, processo)) {
+      JButton avaliar = criarBotao("Avaliar documentos");
+      TemaUniSelect.estilizarBotaoPrimario(avaliar);
+      avaliar.addActionListener(evento -> abrirAvaliacao(inscricao, processo));
+      cartao.add(avaliar, BorderLayout.SOUTH);
+    } else {
+      String mensagem;
+      if (etapaAtual instanceof Documentacao) {
+        mensagem = "Aguardando envio dos documentos";
+      } else if (etapaAtual == null) {
+        mensagem = "Etapa atual não determinada; avaliação indisponível";
+      } else {
+        mensagem = "Avaliação documental indisponível nesta etapa";
+      }
+      dados.add(new JLabel(mensagem));
+    }
+    return cartao;
+  }
+
+  private void abrirAvaliacao(Inscricao inscricao, ProcessoSeletivo processo) {
+    JPanel avaliacao = new JPanel(new BorderLayout(12, 12));
+    avaliacao.setBackground(Color.WHITE);
+    avaliacao.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
+    JPanel cabecalho = new JPanel(new BorderLayout());
+    cabecalho.setOpaque(false);
+    JButton voltar = criarBotao("Voltar ao processo");
+    voltar.addActionListener(evento -> abrirProcesso(processo));
+    cabecalho.add(voltar, BorderLayout.WEST);
+    cabecalho.add(titulo("Avaliar: " + inscricao.getAluno().getNome()), BorderLayout.CENTER);
+    avaliacao.add(cabecalho, BorderLayout.NORTH);
+
+    JPanel documentos = new JPanel(new GridLayout(0, 1, 8, 8));
+    documentos.setBorder(BorderFactory.createTitledBorder("Avaliação por documento"));
+    documentos.setBackground(TemaUniSelect.FUNDO);
+    List<JTextField> camposNotas = new ArrayList<>();
+    List<Documentacao.OpcoesDocumentos> opcoes = opcoesDocumentacao(processo);
+    for (Documentacao.OpcoesDocumentos opcao : opcoes) {
+      JPanel bloco = new JPanel(new BorderLayout(8, 8));
+      bloco.setBackground(TemaUniSelect.BRANCO);
+      bloco.setBorder(BorderFactory.createCompoundBorder(
+        BorderFactory.createLineBorder(TemaUniSelect.BORDA),
+        BorderFactory.createEmptyBorder(10, 10, 10, 10)
+      ));
+      JTextArea texto = new JTextArea(documentoTexto(inscricao, opcao), 5, 40);
+      texto.setEditable(false);
+      texto.setLineWrap(true);
+      texto.setWrapStyleWord(true);
+      bloco.add(new JLabel(nomeDocumento(opcao)), BorderLayout.NORTH);
+      bloco.add(new JScrollPane(texto), BorderLayout.CENTER);
+      JTextField nota = new JTextField(notaExistente(inscricao, opcao));
+      nota.setToolTipText("Nota de 0 a 10");
+      bloco.add(nota, BorderLayout.SOUTH);
+      documentos.add(bloco);
+      camposNotas.add(nota);
+    }
+    JScrollPane rolagem = new JScrollPane(documentos);
+    rolagem.setBorder(BorderFactory.createEmptyBorder());
+    rolagem.getViewport().setBackground(TemaUniSelect.FUNDO);
+    avaliacao.add(rolagem, BorderLayout.CENTER);
+
+    JButton salvar = criarBotao("Salvar avaliação");
+    TemaUniSelect.estilizarBotaoPrimario(salvar);
+    salvar.addActionListener(evento -> salvarAvaliacao(inscricao, camposNotas));
+    JPanel rodape = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+    rodape.add(salvar);
+    avaliacao.add(rodape, BorderLayout.SOUTH);
+    removerCard(areaConteudo, "avaliacao");
+    avaliacao.setName("avaliacao");
+    areaConteudo.add(avaliacao, "avaliacao");
+    layoutConteudo.show(areaConteudo, "avaliacao");
+    revalidate();
+    repaint();
+  }
+
+  private void salvarAvaliacao(Inscricao inscricao, List<JTextField> camposNotas) {
+    double[] notas = new double[camposNotas.size()];
+    try {
+      for (int i = 0; i < camposNotas.size(); i++) {
+        notas[i] = Double.parseDouble(camposNotas.get(i).getText().trim().replace(',', '.'));
+        if (notas[i] < 0 || notas[i] > 10) {
+          throw new NumberFormatException();
+        }
+      }
+    } catch (NumberFormatException erro) {
+      JOptionPane.showMessageDialog(this, "Informe todas as notas entre 0 e 10.",
+        "Avaliação", JOptionPane.ERROR_MESSAGE);
+      return;
+    }
+    avaliador.avaliarInscricao(inscricao, notas);
+    JOptionPane.showMessageDialog(this,
+      "Notas documentais salvas. O modelo atual não atualiza automaticamente "
+        + "o status nem calcula a nota final.");
+    abrirProcesso(inscricao.getProcessoSeletivo());
+  }
+
+  private List<Documentacao.OpcoesDocumentos> opcoesDocumentacao(ProcessoSeletivo processo) {
+    List<Documentacao.OpcoesDocumentos> opcoes = new ArrayList<>();
+    for (Etapa etapa : processo.getEtapas()) {
+      if (etapa instanceof Documentacao) {
+        for (Documentacao.OpcoesDocumentos opcao : ((Documentacao) etapa).getDocumentosExigidos()) {
+          if (opcao != Documentacao.OpcoesDocumentos.IRA) {
+            opcoes.add(opcao);
+          }
+        }
+      }
+    }
+    return opcoes;
+  }
+
+  private String documentoTexto(Inscricao inscricao, Documentacao.OpcoesDocumentos opcao) {
+    Map<String, Double> documento = inscricao.getConsolidado().get(opcao);
+    if (documento == null || documento.isEmpty()) {
+      return "Nenhum documento enviado.";
+    }
+    return documento.keySet().iterator().next();
+  }
+
+  private String notaExistente(Inscricao inscricao, Documentacao.OpcoesDocumentos opcao) {
+    Map<String, Double> documento = inscricao.getConsolidado().get(opcao);
+    if (documento == null || documento.isEmpty()) {
+      return "";
+    }
+    Double nota = documento.values().iterator().next();
+    return nota == null ? "" : nota.toString();
+  }
+
+  private boolean todosDocumentosEnviados(Inscricao inscricao, ProcessoSeletivo processo) {
+    List<Documentacao.OpcoesDocumentos> opcoes = opcoesDocumentacao(processo);
+    if (opcoes.isEmpty()) {
+      return false;
+    }
+    for (Documentacao.OpcoesDocumentos opcao : opcoes) {
+      Map<String, Double> documento = inscricao.getConsolidado().get(opcao);
+      if (documento == null || documento.isEmpty()) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private String nomeDocumento(Documentacao.OpcoesDocumentos opcao) {
+    return opcao == Documentacao.OpcoesDocumentos.HISTORICO ? "Histórico" : opcao.toString();
+  }
+
+  private void mostrarLista() {
+    layoutConteudo.show(areaConteudo, "lista");
+    layoutSecoes.show(areaSecoes, secaoAtual);
+    atualizarProcessos();
     revalidate();
     repaint();
   }
 
   private JPanel criarAbaCriacao() {
     JPanel painel = new JPanel(new GridBagLayout());
+    painel.setBackground(TemaUniSelect.BRANCO);
+    painel.setBorder(BorderFactory.createCompoundBorder(
+      BorderFactory.createLineBorder(TemaUniSelect.BORDA),
+      BorderFactory.createEmptyBorder(24, 24, 24, 24)
+    ));
     GridBagConstraints c = new GridBagConstraints();
     c.insets = new Insets(5, 5, 5, 5);
     c.anchor = GridBagConstraints.WEST;
     c.fill = GridBagConstraints.HORIZONTAL;
-
     JTextField titulo = new JTextField(25);
     JTextArea descricao = new JTextArea(4, 25);
     descricao.setLineWrap(true);
     descricao.setWrapStyleWord(true);
+    descricao.setBorder(BorderFactory.createCompoundBorder(
+      BorderFactory.createLineBorder(TemaUniSelect.BORDA),
+      BorderFactory.createEmptyBorder(8, 8, 8, 8)
+    ));
     JTextField vagas = new JTextField(8);
     adicionarCampo(painel, c, 0, "Título:", titulo);
     adicionarCampo(painel, c, 1, "Descrição (opcional):", new JScrollPane(descricao));
     adicionarCampo(painel, c, 2, "Vagas:", vagas);
-
-    JButton salvar = new JButton("Salvar");
+    JButton salvar = criarBotao("Salvar");
+    TemaUniSelect.estilizarBotaoPrimario(salvar);
     c.gridx = 1;
     c.gridy = 3;
     c.fill = GridBagConstraints.NONE;
@@ -162,7 +404,8 @@ public class PainelAvaliador extends JPanel {
     return painel;
   }
 
-  private void adicionarCampo(JPanel painel, GridBagConstraints c, int linha, String rotulo, java.awt.Component campo) {
+  private void adicionarCampo(JPanel painel, GridBagConstraints c, int linha,
+      String rotulo, java.awt.Component campo) {
     c.gridx = 0;
     c.gridy = linha;
     painel.add(new JLabel(rotulo), c);
@@ -171,19 +414,17 @@ public class PainelAvaliador extends JPanel {
   }
 
   private void salvarProcesso(JTextField titulo, JTextArea descricao, JTextField vagas) {
-    String nome = titulo.getText().trim();
     int quantidade;
     try {
       quantidade = Integer.parseInt(vagas.getText().trim());
     } catch (NumberFormatException erro) {
-      JOptionPane.showMessageDialog(this, "Informe um número válido de vagas.", "Criar processo", JOptionPane.ERROR_MESSAGE);
+      JOptionPane.showMessageDialog(this, "Informe um número válido de vagas.");
       return;
     }
-    if (nome.isEmpty() || quantidade <= 0) {
-      JOptionPane.showMessageDialog(this, "Título e vagas devem ser preenchidos corretamente.", "Criar processo", JOptionPane.ERROR_MESSAGE);
+    if (titulo.getText().trim().isEmpty() || quantidade <= 0) {
+      JOptionPane.showMessageDialog(this, "Título e vagas devem ser preenchidos corretamente.");
       return;
     }
-
     Documentacao documentacao = new Documentacao(
       1.0, LocalDate.now().minusDays(1), LocalDate.now().plusDays(30),
       new Documentacao.OpcoesDocumentos[] {
@@ -195,21 +436,30 @@ public class PainelAvaliador extends JPanel {
     );
     documentacao.setNotaMinima(7.0);
     ProcessoSeletivo processo = avaliador.criarProcessoSeletivo(
-      nome, descricao.getText().trim(), quantidade, new Etapa[] {documentacao},
-      ProcessoSeletivo.StatusProcesso.ABERTO
+      titulo.getText().trim(), descricao.getText().trim(), quantidade,
+      new Etapa[] {documentacao}, ProcessoSeletivo.StatusProcesso.ABERTO
     );
     uniSelect.addProcesso(processo);
     titulo.setText("");
     descricao.setText("");
     vagas.setText("");
     atualizarProcessos();
-    JOptionPane.showMessageDialog(this, "Processo salvo com etapa de Documentação.", "Criar processo", JOptionPane.INFORMATION_MESSAGE);
+    JOptionPane.showMessageDialog(this, "Processo salvo com etapa de Documentação.");
+  }
+
+  private List<ProcessoSeletivo> processosDoAvaliador() {
+    List<ProcessoSeletivo> processos = new ArrayList<>();
+    for (ProcessoSeletivo processo : avaliador.getProcessosSeletivos()) {
+      if (processo != null) {
+        processos.add(processo);
+      }
+    }
+    return processos;
   }
 
   private String descricao(ProcessoSeletivo processo) {
     return processo.getDescricao() == null || processo.getDescricao().trim().isEmpty()
-      ? "Não informada"
-      : processo.getDescricao();
+      ? "Não informada" : processo.getDescricao();
   }
 
   private JLabel titulo(String texto) {
@@ -224,16 +474,38 @@ public class PainelAvaliador extends JPanel {
     return botao;
   }
 
-  private String quebrarTexto(String texto, int tamanho) {
-    if (texto.length() <= tamanho) {
-      return texto;
+  public void mostrarProcessos() {
+    mostrarSecao("processos");
+  }
+
+  public void mostrarCriacao() {
+    mostrarSecao("criar");
+  }
+
+  private void mostrarSecao(String secao) {
+    secaoAtual = secao;
+    layoutConteudo.show(areaConteudo, "lista");
+    layoutSecoes.show(areaSecoes, secao);
+    atualizarProcessos();
+    revalidate();
+    repaint();
+  }
+
+  private void removerCard(JPanel area, String nome) {
+    for (java.awt.Component componente : area.getComponents()) {
+      if (nome.equals(componente.getName())) {
+        area.remove(componente);
+      }
     }
-    return texto.substring(0, tamanho) + "...";
+  }
+
+  private String quebrarTexto(String texto, int tamanho) {
+    return texto.length() <= tamanho ? texto : texto.substring(0, tamanho) + "...";
   }
 
   private String documentosEnviados(Inscricao inscricao) {
     int quantidade = 0;
-    for (java.util.Map<String, Double> documento : inscricao.getConsolidado().values()) {
+    for (Map<String, Double> documento : inscricao.getConsolidado().values()) {
       if (!documento.isEmpty()) {
         quantidade++;
       }

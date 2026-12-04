@@ -41,9 +41,3 @@ public class Main {
     MainFrame.abrir(uniSelect);
   }
 }
-
-class main {
-  public static void main(String[] args) {
-    Main.main(args);
-  }
-}
