@@ -18,7 +18,7 @@ public abstract class Etapa {
     this.dataFim = dataFim;
   }
 
-  public abstract double calcularNota();
+  public abstract Double calcularNota(Inscricao inscricao);
 
   public Inscricao[] getInscricoes(){
     return inscricoes;

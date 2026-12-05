@@ -7,15 +7,21 @@ import java.awt.GridLayout;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Date;
 import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JSpinner;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.border.MatteBorder;
@@ -26,6 +32,8 @@ public class MainFrame extends JFrame {
   private final JPanel navegacao;
   private final JPanel perfil;
   private final List<javax.swing.JButton> botoesNavegacao = new ArrayList<>();
+  private UsuarioMock usuarioAtual;
+  private boolean atualizandoData;
   private JLabel tituloCabecalho;
   private JLabel subtituloCabecalho;
 
@@ -131,6 +139,44 @@ public class MainFrame extends JFrame {
     titulo.add(subtituloCabecalho);
     cabecalho.add(titulo, BorderLayout.WEST);
 
+    JPanel controles = new JPanel(new FlowLayout(FlowLayout.RIGHT, 16, 0));
+    controles.setOpaque(false);
+
+    JPanel controleData = new JPanel(new GridLayout(0, 1, 0, 4));
+    controleData.setOpaque(false);
+    JLabel legendaData = new JLabel("DATA DO SISTEMA");
+    legendaData.setForeground(TemaUniSelect.TEXTO_SECUNDARIO);
+    legendaData.setFont(legendaData.getFont().deriveFont(Font.BOLD, 9f));
+    JSpinner seletorData = new JSpinner(new javax.swing.SpinnerDateModel(
+      paraDate(DataSistema.hoje()), null, null, Calendar.DAY_OF_MONTH));
+    JSpinner.DateEditor editorData = new JSpinner.DateEditor(seletorData, "dd/MM/yyyy");
+    seletorData.setEditor(editorData);
+    editorData.getTextField().setColumns(9);
+    JButton dataReal = new JButton("Hoje");
+    dataReal.setFocusPainted(false);
+    JPanel linhaData = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 0));
+    linhaData.setOpaque(false);
+    linhaData.add(seletorData);
+    linhaData.add(dataReal);
+    controleData.add(legendaData);
+    controleData.add(linhaData);
+    seletorData.addChangeListener(evento -> {
+      if (atualizandoData) {
+        return;
+      }
+      Date dataEscolhida = (Date) seletorData.getValue();
+      LocalDate localDate = dataEscolhida.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+      DataSistema.definirData(localDate);
+      recarregarUsuarioSelecionado();
+    });
+    dataReal.addActionListener(evento -> {
+      DataSistema.usarDataReal();
+      atualizandoData = true;
+      seletorData.setValue(paraDate(LocalDate.now()));
+      atualizandoData = false;
+      recarregarUsuarioSelecionado();
+    });
+
     JPanel seletor = new JPanel(new GridLayout(0, 1, 0, 4));
     seletor.setOpaque(false);
     JLabel legenda = new JLabel("USUÁRIO DE DEMONSTRAÇÃO");
@@ -148,16 +194,20 @@ public class MainFrame extends JFrame {
         usuarios.addItem(new UsuarioMock("Avaliador: " + avaliador.getNome(), avaliador));
       }
     }
+    usuarioAtual = (UsuarioMock) usuarios.getSelectedItem();
     usuarios.addActionListener(evento ->
       trocarUsuario((UsuarioMock) usuarios.getSelectedItem())
     );
     seletor.add(legenda);
     seletor.add(usuarios);
-    cabecalho.add(seletor, BorderLayout.EAST);
+    controles.add(controleData);
+    controles.add(seletor);
+    cabecalho.add(controles, BorderLayout.EAST);
     return cabecalho;
   }
 
   private void trocarUsuario(UsuarioMock selecao) {
+    usuarioAtual = selecao;
     areaCentral.removeAll();
     navegacao.removeAll();
     botoesNavegacao.clear();
@@ -193,6 +243,16 @@ public class MainFrame extends JFrame {
     navegacao.repaint();
     areaCentral.revalidate();
     areaCentral.repaint();
+  }
+
+  private void recarregarUsuarioSelecionado() {
+    if (usuarioAtual != null) {
+      trocarUsuario(usuarioAtual);
+    }
+  }
+
+  private Date paraDate(LocalDate data) {
+    return Date.from(data.atStartOfDay(ZoneId.systemDefault()).toInstant());
   }
 
   private void adicionarRotuloNavegacao(String texto) {

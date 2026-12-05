@@ -1,8 +1,11 @@
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
+import java.awt.FlowLayout;
 import java.awt.GridLayout;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import javax.swing.BorderFactory;
@@ -16,6 +19,9 @@ import javax.swing.JTabbedPane;
 import javax.swing.JTextArea;
 
 public class PainelAluno extends JPanel {
+  private static final DateTimeFormatter FORMATO_DATA_HORA =
+    DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+
   private final UniSelect uniSelect;
   private final Aluno aluno;
   private final JPanel processosCards;
@@ -40,7 +46,7 @@ public class PainelAluno extends JPanel {
     layoutSecoes = new CardLayout();
     areaSecoes = new JPanel(layoutSecoes);
     areaSecoes.add(criarSecao("Processos abertos",
-      "Oportunidades disponíveis. O domínio ainda não valida o período permitido para inscrição.",
+      "Oportunidades disponíveis durante o período de inscrição.",
       processosCards), "abertos");
     areaSecoes.add(criarSecao("Minhas inscrições",
       "Acompanhe o status dos processos em que você se inscreveu.", inscricoesCards),
@@ -106,7 +112,7 @@ public class PainelAluno extends JPanel {
         ProcessoSeletivo processo = inscricao.getProcessoSeletivo();
         CartaoArredondado cartao = criarCartaoBase();
         JPanel dados = dadosProcesso(processo);
-        dados.add(new JLabel("Nota final: não calculada pelo modelo atual"));
+        dados.add(new JLabel("Nota final: " + textoNotaFinal(inscricao)));
         dados.add(new JLabel("Status: " + inscricao.getStatus()));
         cartao.add(dados, BorderLayout.CENTER);
         JButton detalhes = criarBotao("Ver detalhes");
@@ -152,14 +158,18 @@ public class PainelAluno extends JPanel {
     conteudo.setLayout(new BoxLayout(conteudo, BoxLayout.Y_AXIS));
     conteudo.add(new JLabel("Descrição: " + descricao(processo)));
     conteudo.add(new JLabel("Status da inscrição: " + inscricao.getStatus()));
-    conteudo.add(new JLabel("Nota final: não calculada pelo modelo atual"));
+    conteudo.add(new JLabel("Nota final: " + textoNotaFinal(inscricao)));
     conteudo.add(criarEtapas(processo, inscricao));
 
     Etapa etapaAtual = processo.getEtapaAtual();
-    if (etapaAtual instanceof Documentacao) {
+    if (processo.getEtapaDocumentacao() != null) {
       conteudo.add(criarDocumentos(inscricao));
-    } else if (etapaAtual == null) {
-      conteudo.add(new JLabel("O domínio não identificou uma etapa ativa para a data atual."));
+    }
+    if (etapaAtual == null) {
+      conteudo.add(new JLabel("Este processo ainda não possui etapas configuradas."));
+    }
+    if (processo.getEtapaEntrevista() != null) {
+      conteudo.add(criarPainelAgendamento(inscricao));
     }
     JScrollPane rolagem = new JScrollPane(conteudo);
     rolagem.setBorder(BorderFactory.createEmptyBorder());
@@ -200,9 +210,9 @@ public class PainelAluno extends JPanel {
         + " até " + etapa.getDataFimFormatada()));
       descricaoEtapa.add(new JLabel("Nota: " + notaDaEtapa(inscricao, etapa)));
       if (etapa instanceof Documentacao) {
+        Documentacao documentacao = (Documentacao) etapa;
         descricaoEtapa.add(new JLabel("Nota mínima da etapa: " + etapa.getNotaMinima()));
-        descricaoEtapa.add(new JLabel("Nota mínima do IRA: " + etapa.getNotaMinima()
-          + " (o modelo reutiliza o limite da etapa)"));
+        descricaoEtapa.add(new JLabel("IRA mínimo: " + documentacao.getIraMinima()));
       }
       linha.add(numero, BorderLayout.WEST);
       linha.add(descricaoEtapa, BorderLayout.CENTER);
@@ -213,11 +223,81 @@ public class PainelAluno extends JPanel {
     return painel;
   }
 
+  private JPanel criarPainelAgendamento(Inscricao inscricao) {
+    ProcessoSeletivo processo = inscricao.getProcessoSeletivo();
+    EtapaEntrevista entrevista = processo.getEtapaEntrevista();
+    JPanel painel = new JPanel();
+    painel.setLayout(new BoxLayout(painel, BoxLayout.Y_AXIS));
+    painel.setBackground(TemaUniSelect.BRANCO);
+    painel.setBorder(BorderFactory.createCompoundBorder(
+      BorderFactory.createTitledBorder("Agendamento da entrevista"),
+      BorderFactory.createEmptyBorder(8, 8, 8, 8)
+    ));
+
+    Agendamento agendamentoAtual = entrevista.getAgendamento(inscricao);
+    if (agendamentoAtual != null) {
+      painel.add(new JLabel("Seu horário: "
+        + agendamentoAtual.getDataHora().format(FORMATO_DATA_HORA)));
+    }
+
+    if (processo.getStatus() != ProcessoSeletivo.StatusProcesso.ABERTO) {
+      painel.add(new JLabel("O processo está encerrado; os horários não podem ser alterados."));
+      return painel;
+    }
+    if (inscricao.getStatus() == Inscricao.StatusIncricao.DESCLASSIFICADO) {
+      painel.add(new JLabel("Você foi desclassificado e não pode agendar a entrevista."));
+      return painel;
+    }
+    if (!inscricao.isElegivelParaEntrevista()) {
+      painel.add(new JLabel("O agendamento será liberado após a aprovação na documentação e no IRA."));
+      return painel;
+    }
+
+    List<Agendamento> horariosDisponiveis = new ArrayList<>();
+    for (Agendamento horario : entrevista.getAgendamentos()) {
+      if (horario.isDisponivel()
+          && !horario.getDataHora().toLocalDate().isBefore(DataSistema.hoje())) {
+        horariosDisponiveis.add(horario);
+      }
+    }
+    horariosDisponiveis.sort(Comparator.comparing(Agendamento::getDataHora));
+    if (horariosDisponiveis.isEmpty()) {
+      painel.add(new JLabel(agendamentoAtual == null
+        ? "Não há horários disponíveis no momento."
+        : "Não há outros horários disponíveis para troca."));
+      return painel;
+    }
+
+    for (Agendamento horario : horariosDisponiveis) {
+      JPanel linha = new JPanel(new BorderLayout(8, 0));
+      linha.setOpaque(false);
+      linha.add(new JLabel(horario.getDataHora().format(FORMATO_DATA_HORA)), BorderLayout.CENTER);
+      JButton selecionar = criarBotao(agendamentoAtual == null ? "Agendar" : "Trocar horário");
+      selecionar.addActionListener(evento -> {
+        try {
+          entrevista.agendar(inscricao, horario);
+          atualizarCards();
+          abrirDetalhes(inscricao);
+        } catch (IllegalArgumentException | IllegalStateException erro) {
+          JOptionPane.showMessageDialog(this, erro.getMessage(),
+            "Agendamento da entrevista", JOptionPane.ERROR_MESSAGE);
+        }
+      });
+      linha.add(selecionar, BorderLayout.EAST);
+      painel.add(linha);
+      painel.add(javax.swing.Box.createVerticalStrut(6));
+    }
+    return painel;
+  }
+
   private JPanel criarDocumentos(Inscricao inscricao) {
     JTabbedPane documentos = new JTabbedPane();
-    adicionarDocumento(documentos, inscricao, Documentacao.OpcoesDocumentos.HISTORICO);
-    adicionarDocumento(documentos, inscricao, Documentacao.OpcoesDocumentos.CV);
-    adicionarDocumento(documentos, inscricao, Documentacao.OpcoesDocumentos.CI);
+    Documentacao documentacao = inscricao.getProcessoSeletivo().getEtapaDocumentacao();
+    for (Documentacao.OpcoesDocumentos opcao : documentacao.getDocumentosExigidos()) {
+      if (opcao != Documentacao.OpcoesDocumentos.IRA) {
+        adicionarDocumento(documentos, inscricao, opcao);
+      }
+    }
     JPanel painel = new JPanel(new BorderLayout());
     painel.setBorder(BorderFactory.createTitledBorder("Documentos da etapa atual"));
     painel.add(documentos, BorderLayout.CENTER);
@@ -242,8 +322,13 @@ public class PainelAluno extends JPanel {
   }
 
   private String notaDaEtapa(Inscricao inscricao, Etapa etapa) {
-    double[] notas = inscricao.getNotasPorEtapa().get(etapa);
-    return notas == null || notas.length == 0 ? "Ainda não avaliada" : String.valueOf(notas[0]);
+    Double nota = inscricao.getNotaEtapa(etapa);
+    return nota == null ? "Ainda não avaliada" : String.valueOf(nota);
+  }
+
+  private String textoNotaFinal(Inscricao inscricao) {
+    Double nota = inscricao.getNotaFinal();
+    return nota == null ? "Aguardando avaliações completas" : String.format("%.2f", nota);
   }
 
   private void mostrarLista() {
@@ -314,6 +399,12 @@ public class PainelAluno extends JPanel {
       JOptionPane.showMessageDialog(this, "Você já está inscrito neste processo.");
       return;
     }
+    if (!processo.isInscricaoAberta()) {
+      JOptionPane.showMessageDialog(this,
+        "A inscrição só pode ser realizada enquanto a primeira etapa estiver acontecendo.",
+        "Inscrição", JOptionPane.ERROR_MESSAGE);
+      return;
+    }
     Documentacao documentacao = encontrarDocumentacao(processo);
     if (documentacao == null) {
       JOptionPane.showMessageDialog(this, "O processo não possui etapa de Documentação.",
@@ -329,15 +420,38 @@ public class PainelAluno extends JPanel {
       if (documento == null) {
         return;
       }
-      documentos.add(documento);
+      if (documento.trim().isEmpty()) {
+        JOptionPane.showMessageDialog(this, "O conteúdo do documento não pode ficar vazio.",
+          "Inscrição", JOptionPane.ERROR_MESSAGE);
+        return;
+      }
+      documentos.add(documento.trim());
     }
-    aluno.inscrever(processo);
+    try {
+      aluno.inscrever(processo);
+    } catch (IllegalArgumentException | IllegalStateException erro) {
+      JOptionPane.showMessageDialog(this, erro.getMessage(),
+        "Inscrição", JOptionPane.ERROR_MESSAGE);
+      return;
+    }
     Inscricao inscricao = encontrarInscricao(processo);
     if (inscricao != null) {
-      inscricao.enviarDocumentos(documentos.toArray(new String[0]));
+      try {
+        inscricao.enviarDocumentos(documentos.toArray(new String[0]));
+      } catch (IllegalArgumentException | IllegalStateException erro) {
+        JOptionPane.showMessageDialog(this, erro.getMessage(),
+          "Documentos da inscrição", JOptionPane.ERROR_MESSAGE);
+        return;
+      }
     }
     atualizarCards();
-    JOptionPane.showMessageDialog(this, "Inscrição realizada com sucesso.");
+    if (inscricao != null && inscricao.getStatus() == Inscricao.StatusIncricao.DESCLASSIFICADO) {
+      JOptionPane.showMessageDialog(this,
+        "Inscrição registrada, mas o IRA informado está abaixo do mínimo exigido.",
+        "Inscrição desclassificada", JOptionPane.WARNING_MESSAGE);
+    } else {
+      JOptionPane.showMessageDialog(this, "Inscrição realizada com sucesso.");
+    }
   }
 
   private List<ProcessoSeletivo> processosAbertos() {

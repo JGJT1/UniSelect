@@ -1,4 +1,3 @@
-import java.time.LocalDate;
 import javax.swing.UIManager;
 
 public class Main {
@@ -10,17 +9,20 @@ public class Main {
     }
 
     Aluno aluno = new Aluno("João", "joao@email.com", "senha");
+    Aluno aluna = new Aluno("Marina Costa", "marina@email.com", "senha");
+    Aluno aluno2 = new Aluno("Lucas Almeida", "lucas@email.com", "senha");
+    Aluno aluna2 = new Aluno("Ana Beatriz Lima", "ana@email.com", "senha");
     Avaliador avaliador = new Avaliador("Prof. Silva", "silva@email.com", "senha");
     UniSelect uniSelect = new UniSelect(
-      new Aluno[] {aluno},
+      new Aluno[] {aluno, aluna, aluno2, aluna2},
       new Avaliador[] {avaliador},
       new ProcessoSeletivo[10]
     );
 
     Documentacao documentacao = new Documentacao(
-      1.0,
-      LocalDate.now().minusDays(1),
-      LocalDate.now().plusDays(30),
+      60.0,
+      DataSistema.hoje().minusDays(1),
+      DataSistema.hoje().plusDays(15),
       new Documentacao.OpcoesDocumentos[] {
         Documentacao.OpcoesDocumentos.IRA,
         Documentacao.OpcoesDocumentos.HISTORICO,
@@ -29,12 +31,19 @@ public class Main {
       }
     );
     documentacao.setNotaMinima(7.0);
+    documentacao.setIraMinima(7.0);
+    EtapaEntrevista entrevista = new EtapaEntrevista(
+      40.0,
+      DataSistema.hoje().plusDays(16),
+      DataSistema.hoje().plusDays(30)
+    );
+    entrevista.setNotaMinima(0.0);
 
     ProcessoSeletivo processo = avaliador.criarProcessoSeletivo(
       "Processo de Bolsas",
       "Processo aberto para teste da interface.",
-      5,
-      new Etapa[] {documentacao},
+      2,
+      new Etapa[] {documentacao, entrevista},
       ProcessoSeletivo.StatusProcesso.ABERTO
     );
     uniSelect.addProcesso(processo);

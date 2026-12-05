@@ -1,4 +1,5 @@
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 public class ProcessoSeletivo {
   enum StatusProcesso {
@@ -24,11 +25,67 @@ public class ProcessoSeletivo {
     this.avaliadores[0] = avaliador;
   }
 
-  public double calcularNotaFinal(Inscricao inscricao){
-    return 0;
+  public void adicionarHorarioEntrevista(LocalDateTime dataHora) {
+    if (status != StatusProcesso.ABERTO) {
+      throw new IllegalStateException("Só é possível criar horários em um processo aberto.");
+    }
+    EtapaEntrevista entrevista = getEtapaEntrevista();
+    if (entrevista == null) {
+      throw new IllegalStateException("O processo não possui etapa de Entrevista.");
+    }
+    entrevista.adicionarHorario(dataHora);
+  }
+
+  public Double calcularNotaFinal(Inscricao inscricao) {
+    if (inscricao == null || inscricao.getProcessoSeletivo() != this) {
+      throw new IllegalArgumentException("A inscrição não pertence a este processo.");
+    }
+    if (inscricao.getStatus() == Inscricao.StatusIncricao.DESCLASSIFICADO) {
+      inscricao.setNotaFinal(null);
+      return null;
+    }
+
+    double somaPonderada = 0;
+    double somaPesos = 0;
+    for (Etapa etapa : etapas) {
+      if (etapa == null) {
+        continue;
+      }
+      Double nota = etapa.calcularNota(inscricao);
+      if (nota == null) {
+        inscricao.setNotaFinal(null);
+        return null;
+      }
+      double peso = etapa.getPeso();
+      if (Double.isNaN(peso) || Double.isInfinite(peso) || peso <= 0) {
+        throw new IllegalStateException("Todas as etapas precisam ter peso maior que zero.");
+      }
+      somaPonderada += nota * peso;
+      somaPesos += peso;
+    }
+    if (somaPesos == 0) {
+      inscricao.setNotaFinal(null);
+      return null;
+    }
+
+    double notaFinal = somaPonderada / somaPesos;
+    inscricao.setNotaFinal(notaFinal);
+    return notaFinal;
   }
 
   public Inscricao inscrever(Aluno aluno) {
+    if (aluno == null) {
+      throw new IllegalArgumentException("O aluno é obrigatório para realizar a inscrição.");
+    }
+    if (!isInscricaoAberta()) {
+      throw new IllegalStateException(
+        "A inscrição só pode ser realizada enquanto a primeira etapa estiver acontecendo.");
+    }
+    for (Inscricao inscricao : inscricoes) {
+      if (inscricao != null && inscricao.getAluno().getEmail().equalsIgnoreCase(aluno.getEmail())) {
+        throw new IllegalStateException("Este aluno já está inscrito no processo.");
+      }
+    }
     Inscricao inscricao = new Inscricao(aluno, this);
     appendInscricao(inscricao);
     return inscricao;
@@ -76,14 +133,53 @@ public class ProcessoSeletivo {
   }
 
   public boolean isPrimeiraEtapa(){
-    return getEtapaAtual() == etapas[0];
+    return isInscricaoAberta();
   }
 
   public Etapa getEtapaAtual(){
-    LocalDate agora = LocalDate.now();
+    LocalDate agora = DataSistema.hoje();
     for (Etapa etapa : etapas) {
-      if (etapa != null && etapa.getDataInicio().isBefore(agora) && etapa.getDataFim().isAfter(agora)) {
+      if (etapa != null
+          && !agora.isBefore(etapa.getDataInicio())
+          && !agora.isAfter(etapa.getDataFim())) {
         return etapa;
+      }
+    }
+    for (Etapa etapa : etapas) {
+      if (etapa != null && etapa.getDataInicio().isAfter(agora)) {
+        return etapa;
+      }
+    }
+    for (int i = etapas.length - 1; i >= 0; i--) {
+      if (etapas[i] != null) {
+        return etapas[i];
+      }
+    }
+    return null;
+  }
+
+  public boolean isInscricaoAberta() {
+    if (status != StatusProcesso.ABERTO || etapas.length == 0 || etapas[0] == null) {
+      return false;
+    }
+    LocalDate hoje = DataSistema.hoje();
+    return !hoje.isBefore(etapas[0].getDataInicio())
+      && !hoje.isAfter(etapas[0].getDataFim());
+  }
+
+  public Documentacao getEtapaDocumentacao() {
+    for (Etapa etapa : etapas) {
+      if (etapa instanceof Documentacao) {
+        return (Documentacao) etapa;
+      }
+    }
+    return null;
+  }
+
+  public EtapaEntrevista getEtapaEntrevista() {
+    for (Etapa etapa : etapas) {
+      if (etapa instanceof EtapaEntrevista) {
+        return (EtapaEntrevista) etapa;
       }
     }
     return null;
@@ -100,5 +196,9 @@ public class ProcessoSeletivo {
         return;
       }
     }
+    Inscricao[] expandidas = new Inscricao[inscricoes.length + 10];
+    System.arraycopy(inscricoes, 0, expandidas, 0, inscricoes.length);
+    expandidas[inscricoes.length] = inscricao;
+    inscricoes = expandidas;
   }
 }

@@ -7,10 +7,12 @@ import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import javax.swing.BorderFactory;
@@ -27,6 +29,9 @@ import javax.swing.JTextField;
 public class PainelAvaliador extends JPanel {
   private static final DateTimeFormatter FORMATO_DATA_ENTRADA = DateTimeFormatter
     .ofPattern("dd/MM/uuuu")
+    .withResolverStyle(ResolverStyle.STRICT);
+  private static final DateTimeFormatter FORMATO_DATA_HORA = DateTimeFormatter
+    .ofPattern("dd/MM/uuuu HH:mm")
     .withResolverStyle(ResolverStyle.STRICT);
 
   private final UniSelect uniSelect;
@@ -145,9 +150,12 @@ public class PainelAvaliador extends JPanel {
     conteudo.add(criarEtapas(processo));
     Etapa etapaAtual = processo.getEtapaAtual();
     if (etapaAtual == null) {
-      conteudo.add(new JLabel("O domínio não identificou uma etapa ativa para a data atual."));
+      conteudo.add(new JLabel("Este processo ainda não possui etapas configuradas."));
     } else {
       conteudo.add(new JLabel("Etapa atual: " + etapaAtual.getNome()));
+    }
+    if (processo.getEtapaEntrevista() != null) {
+      conteudo.add(criarPainelAgendamentos(processo));
     }
     conteudo.add(new JLabel("Candidatos inscritos:"));
 
@@ -200,11 +208,11 @@ public class PainelAvaliador extends JPanel {
         + " até " + etapa.getDataFimFormatada()));
       info.add(new JLabel("Peso: " + etapa.getPeso()));
       if (etapa instanceof Documentacao) {
+        Documentacao documentacao = (Documentacao) etapa;
         info.add(new JLabel("Nota mínima da etapa: " + etapa.getNotaMinima()));
-        info.add(new JLabel("Nota mínima do IRA: " + etapa.getNotaMinima()
-          + " (o modelo reutiliza o limite da etapa)"));
+        info.add(new JLabel("IRA mínimo: " + documentacao.getIraMinima()));
         info.add(new JLabel("Documentos: "
-          + java.util.Arrays.toString(((Documentacao) etapa).getDocumentosExigidos())));
+          + java.util.Arrays.toString(documentacao.getDocumentosExigidos())));
       } else {
         info.add(new JLabel("Nota mínima: " + etapa.getNotaMinima()));
       }
@@ -217,6 +225,68 @@ public class PainelAvaliador extends JPanel {
     return painel;
   }
 
+  private JPanel criarPainelAgendamentos(ProcessoSeletivo processo) {
+    EtapaEntrevista entrevista = processo.getEtapaEntrevista();
+    JPanel painel = new JPanel(new BorderLayout(8, 8));
+    painel.setBackground(TemaUniSelect.BRANCO);
+    painel.setBorder(BorderFactory.createCompoundBorder(
+      BorderFactory.createLineBorder(TemaUniSelect.BORDA),
+      BorderFactory.createEmptyBorder(12, 12, 12, 12)
+    ));
+
+    JPanel conteudo = new JPanel();
+    conteudo.setOpaque(false);
+    conteudo.setLayout(new BoxLayout(conteudo, BoxLayout.Y_AXIS));
+    conteudo.add(new JLabel("Horários da entrevista: "
+      + entrevista.getDataInicioFormatada() + " até " + entrevista.getDataFimFormatada()));
+
+    if (processo.getStatus() == ProcessoSeletivo.StatusProcesso.ABERTO) {
+      JPanel formulario = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
+      formulario.setOpaque(false);
+      JTextField dataHora = new JTextField(16);
+      dataHora.setToolTipText("Formato: dd/MM/yyyy HH:mm");
+      JButton adicionar = criarBotao("Adicionar horário");
+      TemaUniSelect.estilizarBotaoPrimario(adicionar);
+      adicionar.addActionListener(evento -> {
+        try {
+          LocalDateTime horario = LocalDateTime.parse(dataHora.getText().trim(), FORMATO_DATA_HORA);
+          processo.adicionarHorarioEntrevista(horario);
+          abrirProcesso(processo);
+        } catch (DateTimeParseException erro) {
+          JOptionPane.showMessageDialog(this, "Use o formato dd/MM/yyyy HH:mm.",
+            "Horário de entrevista", JOptionPane.ERROR_MESSAGE);
+        } catch (IllegalArgumentException | IllegalStateException erro) {
+          JOptionPane.showMessageDialog(this, erro.getMessage(),
+            "Horário de entrevista", JOptionPane.ERROR_MESSAGE);
+        }
+      });
+      formulario.add(new JLabel("Data e hora:"));
+      formulario.add(dataHora);
+      formulario.add(adicionar);
+      conteudo.add(formulario);
+    } else {
+      conteudo.add(new JLabel("O processo está encerrado; não é possível criar horários."));
+    }
+
+    List<Agendamento> horarios = new ArrayList<>(entrevista.getAgendamentos());
+    horarios.sort(Comparator.comparing(Agendamento::getDataHora));
+    if (horarios.isEmpty()) {
+      conteudo.add(new JLabel("Nenhum horário cadastrado."));
+    } else {
+      for (Agendamento horario : horarios) {
+        Inscricao inscricao = horario.getInscricao();
+        String disponibilidade = horario.isDisponivel()
+          ? "Disponível"
+          : "Reservado por " + inscricao.getAluno().getNome();
+        conteudo.add(new JLabel(horario.getDataHora().format(FORMATO_DATA_HORA)
+          + " — " + disponibilidade));
+      }
+    }
+    painel.add(titulo("Disponibilidade de entrevistas"), BorderLayout.NORTH);
+    painel.add(conteudo, BorderLayout.CENTER);
+    return painel;
+  }
+
   private JPanel criarCartaoAluno(Inscricao inscricao, ProcessoSeletivo processo,
       Etapa etapaAtual) {
     CartaoArredondado cartao = criarCartaoBase();
@@ -225,21 +295,45 @@ public class PainelAvaliador extends JPanel {
     dados.add(titulo(inscricao.getAluno().getNome()));
     dados.add(new JLabel("Status: " + inscricao.getStatus()));
     dados.add(new JLabel("Documentos enviados: " + documentosEnviados(inscricao)));
-    dados.add(new JLabel("Nota final: não calculada pelo modelo atual"));
+    dados.add(new JLabel("Nota final: " + textoNotaFinal(inscricao)));
+    if (processo.getStatus() != ProcessoSeletivo.StatusProcesso.ABERTO) {
+      dados.add(new JLabel("Processo encerrado; avaliações indisponíveis."));
+      cartao.add(dados, BorderLayout.CENTER);
+      return cartao;
+    }
     cartao.add(dados, BorderLayout.CENTER);
     if (etapaAtual instanceof Documentacao && todosDocumentosEnviados(inscricao, processo)) {
-      JButton avaliar = criarBotao("Avaliar documentos");
-      TemaUniSelect.estilizarBotaoPrimario(avaliar);
-      avaliar.addActionListener(evento -> abrirAvaliacao(inscricao, processo));
-      cartao.add(avaliar, BorderLayout.SOUTH);
+      if (inscricao.getStatus() == Inscricao.StatusIncricao.DESCLASSIFICADO) {
+        dados.add(new JLabel("Desclassificado nos critérios da etapa de documentação."));
+      } else {
+        JButton avaliar = criarBotao("Avaliar documentos");
+        TemaUniSelect.estilizarBotaoPrimario(avaliar);
+        avaliar.addActionListener(evento -> abrirAvaliacao(inscricao, processo));
+        cartao.add(avaliar, BorderLayout.SOUTH);
+      }
+    } else if (etapaAtual instanceof EtapaEntrevista) {
+      EtapaEntrevista entrevista = (EtapaEntrevista) etapaAtual;
+      Agendamento agendamento = entrevista.getAgendamento(inscricao);
+      if (!inscricao.isElegivelParaEntrevista()) {
+        dados.add(new JLabel("Não aprovado para a etapa de entrevista."));
+      } else if (agendamento == null) {
+        dados.add(new JLabel("Aguardando agendamento da entrevista."));
+      } else {
+        JButton avaliar = criarBotao("Avaliar entrevista");
+        TemaUniSelect.estilizarBotaoPrimario(avaliar);
+        avaliar.addActionListener(evento -> abrirAvaliacao(inscricao, processo));
+        cartao.add(avaliar, BorderLayout.SOUTH);
+      }
     } else {
       String mensagem;
       if (etapaAtual instanceof Documentacao) {
         mensagem = "Aguardando envio dos documentos";
       } else if (etapaAtual == null) {
-        mensagem = "Etapa atual não determinada; avaliação indisponível";
+        mensagem = "Não há etapa para avaliar";
+      } else if (inscricao.getStatus() == Inscricao.StatusIncricao.DESCLASSIFICADO) {
+        mensagem = "Inscrição desclassificada";
       } else {
-        mensagem = "Avaliação documental indisponível nesta etapa";
+        mensagem = "Avaliação indisponível nesta etapa";
       }
       dados.add(new JLabel(mensagem));
     }
@@ -247,6 +341,11 @@ public class PainelAvaliador extends JPanel {
   }
 
   private void abrirAvaliacao(Inscricao inscricao, ProcessoSeletivo processo) {
+    if (processo.getEtapaAtual() instanceof EtapaEntrevista) {
+      abrirAvaliacaoEntrevista(inscricao, processo);
+      return;
+    }
+
     JPanel avaliacao = new JPanel(new BorderLayout(12, 12));
     avaliacao.setBackground(Color.WHITE);
     avaliacao.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
@@ -301,6 +400,83 @@ public class PainelAvaliador extends JPanel {
     repaint();
   }
 
+  private void abrirAvaliacaoEntrevista(Inscricao inscricao, ProcessoSeletivo processo) {
+    EtapaEntrevista entrevista = processo.getEtapaEntrevista();
+    Agendamento agendamento = entrevista.getAgendamento(inscricao);
+    JPanel avaliacao = new JPanel(new BorderLayout(12, 12));
+    avaliacao.setBackground(Color.WHITE);
+    avaliacao.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
+
+    JPanel cabecalho = new JPanel(new BorderLayout());
+    cabecalho.setOpaque(false);
+    JButton voltar = criarBotao("Voltar ao processo");
+    voltar.addActionListener(evento -> abrirProcesso(processo));
+    cabecalho.add(voltar, BorderLayout.WEST);
+    cabecalho.add(titulo("Entrevista: " + inscricao.getAluno().getNome()), BorderLayout.CENTER);
+    avaliacao.add(cabecalho, BorderLayout.NORTH);
+
+    JPanel conteudo = new JPanel(new GridLayout(0, 1, 8, 8));
+    conteudo.setBackground(TemaUniSelect.BRANCO);
+    conteudo.setBorder(BorderFactory.createCompoundBorder(
+      BorderFactory.createLineBorder(TemaUniSelect.BORDA),
+      BorderFactory.createEmptyBorder(20, 20, 20, 20)
+    ));
+    conteudo.add(new JLabel("Horário agendado: "
+      + (agendamento == null ? "não informado"
+        : agendamento.getDataHora().format(FORMATO_DATA_HORA))));
+    conteudo.add(new JLabel("Nota mínima da entrevista: " + entrevista.getNotaMinima()));
+    JTextField nota = new JTextField(notaExistenteEntrevista(inscricao, entrevista));
+    nota.setToolTipText("Nota entre 0 e 10");
+    conteudo.add(new JLabel("Nota da entrevista (0 a 10):"));
+    conteudo.add(nota);
+    avaliacao.add(conteudo, BorderLayout.CENTER);
+
+    JButton salvar = criarBotao("Salvar avaliação da entrevista");
+    TemaUniSelect.estilizarBotaoPrimario(salvar);
+    salvar.addActionListener(evento -> salvarAvaliacaoEntrevista(inscricao, entrevista, nota));
+    JPanel rodape = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+    rodape.add(salvar);
+    avaliacao.add(rodape, BorderLayout.SOUTH);
+
+    removerCard(areaConteudo, "avaliacao");
+    avaliacao.setName("avaliacao");
+    areaConteudo.add(avaliacao, "avaliacao");
+    layoutConteudo.show(areaConteudo, "avaliacao");
+    revalidate();
+    repaint();
+  }
+
+  private void salvarAvaliacaoEntrevista(Inscricao inscricao, EtapaEntrevista entrevista,
+      JTextField campoNota) {
+    double nota;
+    try {
+      nota = Double.parseDouble(campoNota.getText().trim().replace(',', '.'));
+      if (Double.isNaN(nota) || Double.isInfinite(nota) || nota < 0 || nota > 10) {
+        throw new NumberFormatException();
+      }
+    } catch (NumberFormatException erro) {
+      JOptionPane.showMessageDialog(this, "Informe uma nota entre 0 e 10.",
+        "Avaliação da entrevista", JOptionPane.ERROR_MESSAGE);
+      return;
+    }
+
+    try {
+      avaliador.avaliarEntrevista(inscricao, nota);
+    } catch (IllegalArgumentException | IllegalStateException erro) {
+      JOptionPane.showMessageDialog(this, erro.getMessage(),
+        "Avaliação da entrevista", JOptionPane.ERROR_MESSAGE);
+      return;
+    }
+    JOptionPane.showMessageDialog(this,
+      "Nota da entrevista salva. Nota final: " + textoNotaFinal(inscricao));
+    abrirProcesso(inscricao.getProcessoSeletivo());
+  }
+
+  private String notaExistenteEntrevista(Inscricao inscricao, EtapaEntrevista entrevista) {
+    Double nota = inscricao.getNotaEtapa(entrevista);
+    return nota == null ? "" : nota.toString();
+  }
+
   private void salvarAvaliacao(Inscricao inscricao, List<JTextField> camposNotas) {
     double[] notas = new double[camposNotas.size()];
     try {
@@ -315,10 +491,16 @@ public class PainelAvaliador extends JPanel {
         "Avaliação", JOptionPane.ERROR_MESSAGE);
       return;
     }
-    avaliador.avaliarInscricao(inscricao, notas);
+    try {
+      avaliador.avaliarInscricao(inscricao, notas);
+    } catch (IllegalArgumentException | IllegalStateException erro) {
+      JOptionPane.showMessageDialog(this, erro.getMessage(),
+        "Avaliação documental", JOptionPane.ERROR_MESSAGE);
+      return;
+    }
     JOptionPane.showMessageDialog(this,
-      "Notas documentais salvas. O modelo atual não atualiza automaticamente "
-        + "o status nem calcula a nota final.");
+      "Notas documentais salvas. Status: " + inscricao.getStatus()
+        + ". Nota final: " + textoNotaFinal(inscricao));
     abrirProcesso(inscricao.getProcessoSeletivo());
   }
 
@@ -400,19 +582,21 @@ public class PainelAvaliador extends JPanel {
     ));
     JTextField vagas = new JTextField(8);
     ConfiguracaoEtapaDocumentacao configuracaoEtapa = new ConfiguracaoEtapaDocumentacao();
+    ConfiguracaoEtapaEntrevista configuracaoEntrevista = new ConfiguracaoEtapaEntrevista();
     adicionarCampo(painel, c, 0, "Título:", titulo);
     adicionarCampo(painel, c, 1, "Descrição (opcional):", new JScrollPane(descricao));
     adicionarCampo(painel, c, 2, "Vagas:", vagas);
     adicionarCampo(painel, c, 3, "Etapa:", configuracaoEtapa);
+    adicionarCampo(painel, c, 4, "Etapa opcional:", configuracaoEntrevista);
     JButton salvar = criarBotao("Salvar");
     TemaUniSelect.estilizarBotaoPrimario(salvar);
     c.gridx = 1;
-    c.gridy = 4;
+    c.gridy = 5;
     c.fill = GridBagConstraints.NONE;
     c.weightx = 0;
     painel.add(salvar, c);
     salvar.addActionListener(evento ->
-      salvarProcesso(titulo, descricao, vagas, configuracaoEtapa));
+      salvarProcesso(titulo, descricao, vagas, configuracaoEtapa, configuracaoEntrevista));
     return painel;
   }
 
@@ -428,7 +612,8 @@ public class PainelAvaliador extends JPanel {
   }
 
   private void salvarProcesso(JTextField titulo, JTextArea descricao, JTextField vagas,
-      ConfiguracaoEtapaDocumentacao configuracaoEtapa) {
+      ConfiguracaoEtapaDocumentacao configuracaoEtapa,
+      ConfiguracaoEtapaEntrevista configuracaoEntrevista) {
     int quantidade;
     try {
       quantidade = Integer.parseInt(vagas.getText().trim());
@@ -443,33 +628,45 @@ public class PainelAvaliador extends JPanel {
       return;
     }
     Documentacao documentacao;
+    EtapaEntrevista entrevista;
     try {
       documentacao = configuracaoEtapa.criarEtapa();
+      entrevista = configuracaoEntrevista.criarEtapa();
+      if (entrevista != null
+          && !entrevista.getDataInicio().isAfter(documentacao.getDataFim())) {
+        throw new IllegalArgumentException(
+          "A etapa de entrevista deve começar depois do término da documentação.");
+      }
     } catch (IllegalArgumentException erro) {
       JOptionPane.showMessageDialog(this, erro.getMessage(),
         "Configuração da etapa", JOptionPane.ERROR_MESSAGE);
       return;
     }
+    Etapa[] etapas = entrevista == null
+      ? new Etapa[] {documentacao}
+      : new Etapa[] {documentacao, entrevista};
     ProcessoSeletivo processo = avaliador.criarProcessoSeletivo(
       titulo.getText().trim(), descricao.getText().trim(), quantidade,
-      new Etapa[] {documentacao}, ProcessoSeletivo.StatusProcesso.ABERTO
+      etapas, ProcessoSeletivo.StatusProcesso.ABERTO
     );
     uniSelect.addProcesso(processo);
     titulo.setText("");
     descricao.setText("");
     vagas.setText("");
     configuracaoEtapa.limpar();
+    configuracaoEntrevista.limpar();
     atualizarProcessos();
     JOptionPane.showMessageDialog(this, "Processo salvo com etapa de Documentação.");
   }
 
   private class ConfiguracaoEtapaDocumentacao extends JPanel {
-    private final JTextField peso = new JTextField("1.0", 8);
+    private final JTextField peso = new JTextField("60.0", 8);
     private final JTextField notaMinima = new JTextField("7.0", 8);
+    private final JTextField iraMinima = new JTextField("7.0", 8);
     private final JTextField dataInicio = new JTextField(
-      LocalDate.now().minusDays(1).format(FORMATO_DATA_ENTRADA), 10);
+      DataSistema.hoje().minusDays(1).format(FORMATO_DATA_ENTRADA), 10);
     private final JTextField dataFim = new JTextField(
-      LocalDate.now().plusDays(30).format(FORMATO_DATA_ENTRADA), 10);
+      DataSistema.hoje().plusDays(30).format(FORMATO_DATA_ENTRADA), 10);
     private final JCheckBox incluirIra = new JCheckBox("IRA", true);
     private final JCheckBox incluirHistorico = new JCheckBox("Histórico", true);
     private final JCheckBox incluirCv = new JCheckBox("CV", true);
@@ -489,8 +686,9 @@ public class PainelAvaliador extends JPanel {
       c.fill = GridBagConstraints.HORIZONTAL;
       adicionarCampo(this, c, 0, "Peso:", peso);
       adicionarCampo(this, c, 1, "Nota mínima (0–10):", notaMinima);
-      adicionarCampo(this, c, 2, "Data de início (dd/MM/yyyy):", dataInicio);
-      adicionarCampo(this, c, 3, "Data de término (dd/MM/yyyy):", dataFim);
+      adicionarCampo(this, c, 2, "IRA mínimo (0–10):", iraMinima);
+      adicionarCampo(this, c, 3, "Data de início (dd/MM/yyyy):", dataInicio);
+      adicionarCampo(this, c, 4, "Data de término (dd/MM/yyyy):", dataFim);
 
       JPanel documentos = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
       documentos.setOpaque(false);
@@ -498,22 +696,24 @@ public class PainelAvaliador extends JPanel {
       documentos.add(incluirHistorico);
       documentos.add(incluirCv);
       documentos.add(incluirCi);
-      adicionarCampo(this, c, 4, "Documentos exigidos:", documentos);
+      adicionarCampo(this, c, 5, "Documentos exigidos:", documentos);
     }
 
     private Documentacao criarEtapa() {
       final double pesoEtapa;
       final double notaMinimaEtapa;
+      final double iraMinimaEtapa;
       final LocalDate inicio;
       final LocalDate fim;
       try {
         pesoEtapa = Double.parseDouble(peso.getText().trim().replace(',', '.'));
         notaMinimaEtapa = Double.parseDouble(notaMinima.getText().trim().replace(',', '.'));
+        iraMinimaEtapa = Double.parseDouble(iraMinima.getText().trim().replace(',', '.'));
         inicio = LocalDate.parse(dataInicio.getText().trim(), FORMATO_DATA_ENTRADA);
         fim = LocalDate.parse(dataFim.getText().trim(), FORMATO_DATA_ENTRADA);
       } catch (NumberFormatException | DateTimeParseException erro) {
         throw new IllegalArgumentException(
-          "Confira o peso, a nota mínima e as datas no formato dd/MM/yyyy.");
+          "Confira o peso, as notas mínimas e as datas no formato dd/MM/yyyy.");
       }
 
       if (Double.isNaN(pesoEtapa) || Double.isInfinite(pesoEtapa) || pesoEtapa <= 0) {
@@ -522,6 +722,10 @@ public class PainelAvaliador extends JPanel {
       if (Double.isNaN(notaMinimaEtapa) || Double.isInfinite(notaMinimaEtapa)
           || notaMinimaEtapa < 0 || notaMinimaEtapa > 10) {
         throw new IllegalArgumentException("A nota mínima deve estar entre 0 e 10.");
+      }
+      if (Double.isNaN(iraMinimaEtapa) || Double.isInfinite(iraMinimaEtapa)
+          || iraMinimaEtapa < 0 || iraMinimaEtapa > 10) {
+        throw new IllegalArgumentException("O IRA mínimo deve estar entre 0 e 10.");
       }
       if (fim.isBefore(inicio)) {
         throw new IllegalArgumentException("A data de término não pode ser anterior à data de início.");
@@ -552,18 +756,108 @@ public class PainelAvaliador extends JPanel {
         documentos.toArray(new Documentacao.OpcoesDocumentos[0])
       );
       etapa.setNotaMinima(notaMinimaEtapa);
+      etapa.setIraMinima(iraMinimaEtapa);
       return etapa;
     }
 
     private void limpar() {
-      peso.setText("1.0");
+      peso.setText("60.0");
       notaMinima.setText("7.0");
-      dataInicio.setText(LocalDate.now().minusDays(1).format(FORMATO_DATA_ENTRADA));
-      dataFim.setText(LocalDate.now().plusDays(30).format(FORMATO_DATA_ENTRADA));
+      iraMinima.setText("7.0");
+      dataInicio.setText(DataSistema.hoje().minusDays(1).format(FORMATO_DATA_ENTRADA));
+      dataFim.setText(DataSistema.hoje().plusDays(30).format(FORMATO_DATA_ENTRADA));
       incluirIra.setSelected(true);
       incluirHistorico.setSelected(true);
       incluirCv.setSelected(true);
       incluirCi.setSelected(true);
+    }
+  }
+
+  private class ConfiguracaoEtapaEntrevista extends JPanel {
+    private final JCheckBox incluirEtapa = new JCheckBox("Incluir etapa de Entrevista", true);
+    private final JPanel campos = new JPanel(new GridBagLayout());
+    private final JTextField peso = new JTextField("40.0", 8);
+    private final JTextField notaMinima = new JTextField("0.0", 8);
+    private final JTextField dataInicio = new JTextField(
+      DataSistema.hoje().plusDays(31).format(FORMATO_DATA_ENTRADA), 10);
+    private final JTextField dataFim = new JTextField(
+      DataSistema.hoje().plusDays(45).format(FORMATO_DATA_ENTRADA), 10);
+    private final List<java.awt.Component> controles = new ArrayList<>();
+
+    private ConfiguracaoEtapaEntrevista() {
+      super(new BorderLayout(0, 6));
+      setBackground(TemaUniSelect.BRANCO);
+      setBorder(BorderFactory.createCompoundBorder(
+        BorderFactory.createLineBorder(TemaUniSelect.BORDA),
+        BorderFactory.createEmptyBorder(10, 10, 10, 10)
+      ));
+      incluirEtapa.setOpaque(false);
+      add(incluirEtapa, BorderLayout.NORTH);
+      campos.setOpaque(false);
+      GridBagConstraints c = new GridBagConstraints();
+      c.insets = new Insets(3, 3, 3, 3);
+      c.anchor = GridBagConstraints.WEST;
+      c.fill = GridBagConstraints.HORIZONTAL;
+      adicionarCampo(campos, c, 0, "Peso:", peso);
+      adicionarCampo(campos, c, 1, "Nota mínima (0–10):", notaMinima);
+      adicionarCampo(campos, c, 2, "Data de início (dd/MM/yyyy):", dataInicio);
+      adicionarCampo(campos, c, 3, "Data de término (dd/MM/yyyy):", dataFim);
+      controles.add(campos);
+      controles.add(peso);
+      controles.add(notaMinima);
+      controles.add(dataInicio);
+      controles.add(dataFim);
+      add(campos, BorderLayout.CENTER);
+      incluirEtapa.addActionListener(evento -> atualizarDisponibilidade());
+      atualizarDisponibilidade();
+    }
+
+    private void atualizarDisponibilidade() {
+      for (java.awt.Component controle : controles) {
+        controle.setEnabled(incluirEtapa.isSelected());
+      }
+    }
+
+    private EtapaEntrevista criarEtapa() {
+      if (!incluirEtapa.isSelected()) {
+        return null;
+      }
+
+      final double pesoEtapa;
+      final double notaMinimaEtapa;
+      final LocalDate inicio;
+      final LocalDate fim;
+      try {
+        pesoEtapa = Double.parseDouble(peso.getText().trim().replace(',', '.'));
+        notaMinimaEtapa = Double.parseDouble(notaMinima.getText().trim().replace(',', '.'));
+        inicio = LocalDate.parse(dataInicio.getText().trim(), FORMATO_DATA_ENTRADA);
+        fim = LocalDate.parse(dataFim.getText().trim(), FORMATO_DATA_ENTRADA);
+      } catch (NumberFormatException | DateTimeParseException erro) {
+        throw new IllegalArgumentException(
+          "Confira os dados da entrevista e use datas no formato dd/MM/yyyy.");
+      }
+      if (Double.isNaN(pesoEtapa) || Double.isInfinite(pesoEtapa) || pesoEtapa <= 0) {
+        throw new IllegalArgumentException("O peso da entrevista deve ser maior que zero.");
+      }
+      if (Double.isNaN(notaMinimaEtapa) || Double.isInfinite(notaMinimaEtapa)
+          || notaMinimaEtapa < 0 || notaMinimaEtapa > 10) {
+        throw new IllegalArgumentException("A nota mínima da entrevista deve estar entre 0 e 10.");
+      }
+      if (fim.isBefore(inicio)) {
+        throw new IllegalArgumentException("O término da entrevista não pode preceder o início.");
+      }
+      EtapaEntrevista etapa = new EtapaEntrevista(pesoEtapa, inicio, fim);
+      etapa.setNotaMinima(notaMinimaEtapa);
+      return etapa;
+    }
+
+    private void limpar() {
+      incluirEtapa.setSelected(true);
+      atualizarDisponibilidade();
+      peso.setText("40.0");
+      notaMinima.setText("0.0");
+      dataInicio.setText(DataSistema.hoje().plusDays(31).format(FORMATO_DATA_ENTRADA));
+      dataFim.setText(DataSistema.hoje().plusDays(45).format(FORMATO_DATA_ENTRADA));
     }
   }
 
@@ -631,5 +925,10 @@ public class PainelAvaliador extends JPanel {
       }
     }
     return quantidade + " tipo(s)";
+  }
+
+  private String textoNotaFinal(Inscricao inscricao) {
+    Double nota = inscricao.getNotaFinal();
+    return nota == null ? "Aguardando avaliações completas" : String.format("%.2f", nota);
   }
 }

@@ -6,17 +6,26 @@ public class Documentacao extends Etapa {
   }
 
   private OpcoesDocumentos[] documentosExigidos;
+  private double iraMinima;
 
   public Documentacao(double peso, LocalDate dataInicio, LocalDate dataFim, OpcoesDocumentos[] documentosExigidos){
     super("Documentação", peso, dataInicio, dataFim);
     this.documentosExigidos = documentosExigidos;
   
   }
-  public double calcularNota(){
-    return 0;
+  public Double calcularNota(Inscricao inscricao) {
+    return inscricao.getNotaEtapa(this);
   }
 
   public OpcoesDocumentos[] getDocumentosExigidos() {
     return documentosExigidos;
+  }
+
+  public double getIraMinima() {
+    return iraMinima;
+  }
+
+  public void setIraMinima(double iraMinima) {
+    this.iraMinima = iraMinima;
   }
 }

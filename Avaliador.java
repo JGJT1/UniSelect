@@ -34,14 +34,29 @@ public class Avaliador extends Usuario {
   }
 
   public void avaliarInscricao(Inscricao inscricao, double[] nota){
-    for (Etapa etapa : inscricao.getProcessoSeletivo().getEtapas()){
-      if (etapa == null){
-        continue;
-      }
-
-      if (etapa instanceof Documentacao){
-        inscricao.setNotaDocumentacao(nota);
-      }
+    if (inscricao == null) {
+      throw new IllegalArgumentException("A inscrição é obrigatória para avaliar a documentação.");
     }
+    ProcessoSeletivo processo = inscricao.getProcessoSeletivo();
+    if (processo.getStatus() != ProcessoSeletivo.StatusProcesso.ABERTO) {
+      throw new IllegalStateException("O processo não está aberto para avaliações.");
+    }
+    if (processo.getEtapaDocumentacao() == null) {
+      throw new IllegalStateException("O processo não possui etapa de Documentação.");
+    }
+    inscricao.setNotaDocumentacao(nota);
+    processo.calcularNotaFinal(inscricao);
+  }
+
+  public void avaliarEntrevista(Inscricao inscricao, double nota) {
+    if (inscricao == null) {
+      throw new IllegalArgumentException("A inscrição é obrigatória para avaliar a entrevista.");
+    }
+    EtapaEntrevista entrevista = inscricao.getProcessoSeletivo().getEtapaEntrevista();
+    if (entrevista == null) {
+      throw new IllegalStateException("O processo não possui etapa de Entrevista.");
+    }
+    entrevista.avaliar(inscricao, nota);
+    inscricao.getProcessoSeletivo().calcularNotaFinal(inscricao);
   }
 }
