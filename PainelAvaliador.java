@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
@@ -37,6 +38,7 @@ public class PainelAvaliador extends JPanel {
 
   private final UniSelect uniSelect;
   private final Avaliador avaliador;
+  private final BooleanSupplier salvarAlteracoes;
   private final JPanel processosCards;
   private final CardLayout layoutConteudo;
   private final JPanel areaConteudo;
@@ -45,9 +47,15 @@ public class PainelAvaliador extends JPanel {
   private String secaoAtual = "processos";
 
   public PainelAvaliador(UniSelect uniSelect, Avaliador avaliador) {
+    this(uniSelect, avaliador, () -> true);
+  }
+
+  public PainelAvaliador(UniSelect uniSelect, Avaliador avaliador,
+      BooleanSupplier salvarAlteracoes) {
     super(new BorderLayout(8, 8));
     this.uniSelect = uniSelect;
     this.avaliador = avaliador;
+    this.salvarAlteracoes = salvarAlteracoes;
     setBackground(Color.WHITE);
     setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
 
@@ -342,6 +350,7 @@ public class PainelAvaliador extends JPanel {
         try {
           LocalDateTime horario = LocalDateTime.parse(dataHora.getText().trim(), FORMATO_DATA_HORA);
           processo.adicionarHorarioEntrevista(horario);
+          salvarAlteracoes.getAsBoolean();
           abrirProcesso(processo);
         } catch (DateTimeParseException erro) {
           JOptionPane.showMessageDialog(this, "Use o formato dd/MM/yyyy HH:mm.",
@@ -570,8 +579,10 @@ public class PainelAvaliador extends JPanel {
         "Avaliação da entrevista", JOptionPane.ERROR_MESSAGE);
       return;
     }
-    JOptionPane.showMessageDialog(this,
-      "Nota da entrevista salva. Nota final: " + textoNotaFinal(inscricao));
+    if (salvarAlteracoes.getAsBoolean()) {
+      JOptionPane.showMessageDialog(this,
+        "Nota da entrevista salva. Nota final: " + textoNotaFinal(inscricao));
+    }
     abrirProcesso(inscricao.getProcessoSeletivo());
   }
 
@@ -601,9 +612,11 @@ public class PainelAvaliador extends JPanel {
         "Avaliação documental", JOptionPane.ERROR_MESSAGE);
       return;
     }
-    JOptionPane.showMessageDialog(this,
-      "Notas documentais salvas. Status: " + inscricao.getStatus()
-        + ". Nota final: " + textoNotaFinal(inscricao));
+    if (salvarAlteracoes.getAsBoolean()) {
+      JOptionPane.showMessageDialog(this,
+        "Notas documentais salvas. Status: " + inscricao.getStatus()
+          + ". Nota final: " + textoNotaFinal(inscricao));
+    }
     abrirProcesso(inscricao.getProcessoSeletivo());
   }
 
@@ -753,13 +766,16 @@ public class PainelAvaliador extends JPanel {
       etapas
     );
     uniSelect.addProcesso(processo);
+    boolean salvo = salvarAlteracoes.getAsBoolean();
     titulo.setText("");
     descricao.setText("");
     vagas.setText("");
     configuracaoEtapa.limpar();
     configuracaoEntrevista.limpar();
     atualizarProcessos();
-    JOptionPane.showMessageDialog(this, "Processo salvo com etapa de Documentação.");
+    if (salvo) {
+      JOptionPane.showMessageDialog(this, "Processo salvo com etapa de Documentação.");
+    }
   }
 
   private class ConfiguracaoEtapaDocumentacao extends JPanel {

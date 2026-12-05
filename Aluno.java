@@ -22,6 +22,14 @@ public class Aluno extends Usuario {
         return;
       }
     }
+    Inscricao[] inscricoesAmpliadas = new Inscricao[inscricoes.length + 10];
+    System.arraycopy(inscricoes, 0, inscricoesAmpliadas, 0, inscricoes.length);
+    inscricoesAmpliadas[inscricoes.length] = inscricao;
+    inscricoes = inscricoesAmpliadas;
+  }
+
+  void restaurarInscricao(Inscricao inscricao) {
+    appendInscricao(inscricao);
   }
 
   public Inscricao[] getInscricoes() {

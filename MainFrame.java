@@ -1,3 +1,4 @@
+import java.io.IOException;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
@@ -20,6 +21,7 @@ import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JSpinner;
 import javax.swing.SwingConstants;
@@ -33,6 +35,7 @@ public class MainFrame extends JFrame {
   private final JPanel perfil;
   private final List<javax.swing.JButton> botoesNavegacao = new ArrayList<>();
   private UsuarioMock usuarioAtual;
+  private JComboBox<UsuarioMock> usuarios;
   private boolean atualizandoData;
   private JLabel tituloCabecalho;
   private JLabel subtituloCabecalho;
@@ -131,7 +134,7 @@ public class MainFrame extends JFrame {
     tituloCabecalho = new JLabel("Painel administrativo");
     tituloCabecalho.setForeground(TemaUniSelect.TEXTO);
     tituloCabecalho.setFont(tituloCabecalho.getFont().deriveFont(Font.BOLD, 16f));
-    subtituloCabecalho = new JLabel("Gestão de processos seletivos");
+    subtituloCabecalho = new JLabel("Gestão de usuários e processos seletivos");
     subtituloCabecalho.setForeground(TemaUniSelect.TEXTO_SECUNDARIO);
     subtituloCabecalho.setFont(subtituloCabecalho.getFont().deriveFont(11f));
     titulo.add(tituloCabecalho);
@@ -182,7 +185,7 @@ public class MainFrame extends JFrame {
     JLabel legenda = new JLabel("USUÁRIO DE DEMONSTRAÇÃO");
     legenda.setForeground(TemaUniSelect.TEXTO_SECUNDARIO);
     legenda.setFont(legenda.getFont().deriveFont(Font.BOLD, 9f));
-    JComboBox<UsuarioMock> usuarios = new JComboBox<>();
+    usuarios = new JComboBox<>();
     usuarios.addItem(new UsuarioMock("Selecionar perfil...", null));
     for (Aluno aluno : uniSelect.getAlunos()) {
       if (aluno != null) {
@@ -214,12 +217,12 @@ public class MainFrame extends JFrame {
 
     if (selecao == null || selecao.usuario == null) {
       tituloCabecalho.setText("Painel administrativo");
-      subtituloCabecalho.setText("Gestão de processos seletivos");
+      subtituloCabecalho.setText("Gestão de usuários e processos seletivos");
       areaCentral.add(criarPainelInicial(), BorderLayout.CENTER);
       atualizarPerfil(null);
     } else if (selecao.usuario instanceof Aluno) {
       Aluno aluno = (Aluno) selecao.usuario;
-      PainelAluno painelAluno = new PainelAluno(uniSelect, aluno);
+      PainelAluno painelAluno = new PainelAluno(uniSelect, aluno, this::salvarEstado);
       tituloCabecalho.setText("Área do candidato");
       subtituloCabecalho.setText("Acompanhe processos e inscrições");
       areaCentral.add(painelAluno, BorderLayout.CENTER);
@@ -229,7 +232,8 @@ public class MainFrame extends JFrame {
       atualizarPerfil(aluno);
     } else if (selecao.usuario instanceof Avaliador) {
       Avaliador avaliador = (Avaliador) selecao.usuario;
-      PainelAvaliador painelAvaliador = new PainelAvaliador(uniSelect, avaliador);
+      PainelAvaliador painelAvaliador =
+        new PainelAvaliador(uniSelect, avaliador, this::salvarEstado);
       tituloCabecalho.setText("Área do avaliador");
       subtituloCabecalho.setText("Gerencie processos e candidaturas");
       areaCentral.add(painelAvaliador, BorderLayout.CENTER);
@@ -341,24 +345,31 @@ public class MainFrame extends JFrame {
   }
 
   private JPanel criarPainelInicial() {
-    JPanel painel = new JPanel(new BorderLayout(8, 8));
-    painel.setBackground(TemaUniSelect.BRANCO);
-    painel.setBorder(BorderFactory.createCompoundBorder(
-      BorderFactory.createLineBorder(TemaUniSelect.BORDA),
-      BorderFactory.createEmptyBorder(32, 32, 32, 32)
-    ));
-    JLabel titulo = new JLabel("Bem-vindo ao UniSelect");
-    TemaUniSelect.estilizarTitulo(titulo);
-    JLabel instrucao = new JLabel("Selecione um perfil de demonstração no cabeçalho para continuar.");
-    instrucao.setForeground(TemaUniSelect.TEXTO_SECUNDARIO);
-    JPanel texto = new JPanel();
-    texto.setOpaque(false);
-    texto.setLayout(new BoxLayout(texto, BoxLayout.Y_AXIS));
-    texto.add(titulo);
-    texto.add(Box.createVerticalStrut(10));
-    texto.add(instrucao);
-    painel.add(texto, BorderLayout.NORTH);
-    return painel;
+    return new PainelAdministrativo(
+      uniSelect, this::adicionarUsuarioSeletor, this::salvarEstado
+    );
+  }
+
+  private void adicionarUsuarioSeletor(Usuario usuario) {
+    for (int indice = 0; indice < usuarios.getItemCount(); indice++) {
+      if (usuarios.getItemAt(indice).usuario == usuario) {
+        return;
+      }
+    }
+    String tipo = usuario instanceof Aluno ? "Aluno: " : "Avaliador: ";
+    usuarios.addItem(new UsuarioMock(tipo + usuario.getNome(), usuario));
+  }
+
+  private boolean salvarEstado() {
+    try {
+      PersistenciaJson.salvar(uniSelect);
+      return true;
+    } catch (IOException erro) {
+      JOptionPane.showMessageDialog(this,
+        "Não foi possível salvar os dados locais do UniSelect: " + erro.getMessage(),
+        "Erro de persistência", JOptionPane.ERROR_MESSAGE);
+      return false;
+    }
   }
 
   private static class UsuarioMock {

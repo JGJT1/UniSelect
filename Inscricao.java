@@ -26,15 +26,24 @@ public class Inscricao {
   private final Map<Etapa, double[]> notasPorEtapa;
 
   public Inscricao(Aluno aluno, ProcessoSeletivo processoSeletivo) {
+    this(aluno, processoSeletivo, DataSistema.hoje());
+  }
+
+  Inscricao(Aluno aluno, ProcessoSeletivo processoSeletivo, LocalDate data) {
     this.aluno = aluno;
     this.processoSeletivo = processoSeletivo;
-    this.data = DataSistema.hoje();
+    this.data = data;
     this.status = StatusIncricao.INSCRITO;
     this.consolidado = new HashMap<>();
     for (Documentacao.OpcoesDocumentos opcao : Documentacao.OpcoesDocumentos.values()) {
       this.consolidado.put(opcao, new HashMap<>());
     }
     this.notasPorEtapa = new HashMap<>();
+  }
+
+  void restaurarIra(double ira, boolean iraEncontrado) {
+    this.ira = ira;
+    this.iraEncontrado = iraEncontrado;
   }
 
   public void enviarDocumentos(String[] documentos) {

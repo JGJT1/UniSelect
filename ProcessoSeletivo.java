@@ -106,17 +106,73 @@ public class ProcessoSeletivo {
 
 
   public void addAvaliador(Avaliador avaliador) {
+    if (avaliador == null) {
+      throw new IllegalArgumentException("O avaliador é obrigatório.");
+    }
+    for (Avaliador associado : avaliadores) {
+      if (associado == avaliador) {
+        avaliador.vincularProcesso(this);
+        return;
+      }
+    }
     for (int i = 0; i < avaliadores.length; i++) {
       if (avaliadores[i] == null) {
         avaliadores[i] = avaliador;
+        avaliador.vincularProcesso(this);
+        return;
+      }
+    }
+    Avaliador[] avaliadoresAmpliados = new Avaliador[avaliadores.length + 10];
+    System.arraycopy(avaliadores, 0, avaliadoresAmpliados, 0, avaliadores.length);
+    avaliadoresAmpliados[avaliadores.length] = avaliador;
+    avaliadores = avaliadoresAmpliados;
+    avaliador.vincularProcesso(this);
+  }
+
+  public void removerAvaliador(Avaliador avaliador) {
+    if (avaliador == null) {
+      return;
+    }
+    for (int i = 0; i < avaliadores.length; i++) {
+      if (avaliadores[i] == avaliador) {
+        System.arraycopy(avaliadores, i + 1, avaliadores, i, avaliadores.length - i - 1);
+        avaliadores[avaliadores.length - 1] = null;
+        avaliador.desvincularProcesso(this);
         return;
       }
     }
   }
 
+  public Avaliador[] getAvaliadores() {
+    int quantidade = 0;
+    for (Avaliador avaliador : avaliadores) {
+      if (avaliador != null) {
+        quantidade++;
+      }
+    }
+    Avaliador[] associados = new Avaliador[quantidade];
+    int indice = 0;
+    for (Avaliador avaliador : avaliadores) {
+      if (avaliador != null) {
+        associados[indice++] = avaliador;
+      }
+    }
+    return associados;
+  }
+
+  void restaurarInscricao(Inscricao inscricao) {
+    appendInscricao(inscricao);
+  }
+
   public String getTitulo() {
     return titulo;
   }
+
+  @Override
+  public String toString() {
+    return titulo;
+  }
+
   public void setTitulo(String titulo) {
     this.titulo = titulo;
   }

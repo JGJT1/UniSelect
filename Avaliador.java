@@ -8,8 +8,7 @@ public class Avaliador extends Usuario {
   public ProcessoSeletivo criarProcessoSeletivo(
       String titulo, String descricao, int vagas, Etapa[] etapas) {
     ProcessoSeletivo processo = new ProcessoSeletivo(titulo, descricao, vagas, etapas, this);
-
-    appendProcesso(processo);
+    vincularProcesso(processo);
     return processo;
   }
 
@@ -23,10 +22,31 @@ public class Avaliador extends Usuario {
     processo.addAvaliador(avaliador);
   }
 
-  private void appendProcesso(ProcessoSeletivo processo) {
+  void vincularProcesso(ProcessoSeletivo processo) {
+    for (ProcessoSeletivo vinculado : processosSeletivos) {
+      if (vinculado == processo) {
+        return;
+      }
+    }
     for (int i = 0; i < processosSeletivos.length; i++) {
       if (processosSeletivos[i] == null) {
         processosSeletivos[i] = processo;
+        return;
+      }
+    }
+    ProcessoSeletivo[] processosAmpliados =
+      new ProcessoSeletivo[processosSeletivos.length + 10];
+    System.arraycopy(processosSeletivos, 0, processosAmpliados, 0, processosSeletivos.length);
+    processosAmpliados[processosSeletivos.length] = processo;
+    processosSeletivos = processosAmpliados;
+  }
+
+  void desvincularProcesso(ProcessoSeletivo processo) {
+    for (int i = 0; i < processosSeletivos.length; i++) {
+      if (processosSeletivos[i] == processo) {
+        System.arraycopy(processosSeletivos, i + 1, processosSeletivos, i,
+          processosSeletivos.length - i - 1);
+        processosSeletivos[processosSeletivos.length - 1] = null;
         return;
       }
     }
@@ -37,6 +57,7 @@ public class Avaliador extends Usuario {
   }
 
   public void setNotaEtapa(Inscricao inscricao, Etapa etapa, double[] nota){
+    validarVinculo(inscricao);
     inscricao.setNotaEtapa(etapa, nota);
   }
 
@@ -45,6 +66,7 @@ public class Avaliador extends Usuario {
       throw new IllegalArgumentException("A inscrição é obrigatória para avaliar a documentação.");
     }
     ProcessoSeletivo processo = inscricao.getProcessoSeletivo();
+    validarVinculo(processo);
     if (!processo.isAtivo()) {
       throw new IllegalStateException("O processo não está em período de avaliação.");
     }
@@ -59,11 +81,29 @@ public class Avaliador extends Usuario {
     if (inscricao == null) {
       throw new IllegalArgumentException("A inscrição é obrigatória para avaliar a entrevista.");
     }
-    EtapaEntrevista entrevista = inscricao.getProcessoSeletivo().getEtapaEntrevista();
+    ProcessoSeletivo processo = inscricao.getProcessoSeletivo();
+    validarVinculo(processo);
+    EtapaEntrevista entrevista = processo.getEtapaEntrevista();
     if (entrevista == null) {
       throw new IllegalStateException("O processo não possui etapa de Entrevista.");
     }
     entrevista.avaliar(inscricao, nota);
-    inscricao.getProcessoSeletivo().calcularNotaFinal(inscricao);
+    processo.calcularNotaFinal(inscricao);
+  }
+
+  private void validarVinculo(Inscricao inscricao) {
+    if (inscricao == null) {
+      throw new IllegalArgumentException("A inscrição é obrigatória.");
+    }
+    validarVinculo(inscricao.getProcessoSeletivo());
+  }
+
+  private void validarVinculo(ProcessoSeletivo processo) {
+    for (ProcessoSeletivo processoVinculado : processosSeletivos) {
+      if (processoVinculado == processo) {
+        return;
+      }
+    }
+    throw new IllegalStateException("O avaliador não está vinculado a este processo.");
   }
 }

@@ -27,6 +27,19 @@ public class EtapaEntrevista extends Etapa {
     return Collections.unmodifiableList(agendamentos);
   }
 
+  void restaurarAgendamento(LocalDateTime dataHora, Inscricao inscricao) {
+    Objects.requireNonNull(dataHora, "O horário do agendamento é obrigatório.");
+    if (agendamentos.stream().anyMatch(agendamento ->
+        agendamento.getDataHora().equals(dataHora))) {
+      throw new IllegalArgumentException("Esse horário já foi cadastrado.");
+    }
+    Agendamento agendamento = new Agendamento(dataHora);
+    if (inscricao != null) {
+      agendamento.reservar(inscricao);
+    }
+    agendamentos.add(agendamento);
+  }
+
   void adicionarHorario(LocalDateTime dataHora) {
     Objects.requireNonNull(dataHora, "Informe a data e o horário da entrevista.");
     LocalDate data = dataHora.toLocalDate();

@@ -1,3 +1,5 @@
+import java.io.IOException;
+import javax.swing.JOptionPane;
 import javax.swing.UIManager;
 
 public class Main {
@@ -8,6 +10,31 @@ public class Main {
       System.err.println("Não foi possível aplicar o LookAndFeel do sistema: " + erro.getMessage());
     }
 
+    UniSelect uniSelect;
+    try {
+      uniSelect = PersistenciaJson.carregar();
+    } catch (IOException erro) {
+      JOptionPane.showMessageDialog(null,
+        "Não foi possível carregar os dados locais do UniSelect: " + erro.getMessage(),
+        "Erro de persistência", JOptionPane.ERROR_MESSAGE);
+      return;
+    }
+
+    if (uniSelect == null) {
+      uniSelect = criarDadosDemonstracao();
+      try {
+        PersistenciaJson.salvar(uniSelect);
+      } catch (IOException erro) {
+        JOptionPane.showMessageDialog(null,
+          "Os dados iniciais foram carregados apenas nesta sessão. "
+            + "Não foi possível salvá-los: " + erro.getMessage(),
+          "Erro de persistência", JOptionPane.ERROR_MESSAGE);
+      }
+    }
+    MainFrame.abrir(uniSelect);
+  }
+
+  private static UniSelect criarDadosDemonstracao() {
     Aluno aluno = new Aluno("João", "joao@email.com", "senha");
     Aluno aluna = new Aluno("Marina Costa", "marina@email.com", "senha");
     Aluno aluno2 = new Aluno("Lucas Almeida", "lucas@email.com", "senha");
@@ -18,7 +45,6 @@ public class Main {
       new Avaliador[] {avaliador},
       new ProcessoSeletivo[10]
     );
-
     Documentacao documentacao = new Documentacao(
       60.0,
       DataSistema.hoje().minusDays(1),
@@ -46,6 +72,6 @@ public class Main {
       new Etapa[] {documentacao, entrevista}
     );
     uniSelect.addProcesso(processo);
-    MainFrame.abrir(uniSelect);
+    return uniSelect;
   }
 }

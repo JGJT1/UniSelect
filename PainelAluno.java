@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
@@ -24,6 +25,7 @@ public class PainelAluno extends JPanel {
 
   private final UniSelect uniSelect;
   private final Aluno aluno;
+  private final BooleanSupplier salvarAlteracoes;
   private final JPanel processosCards;
   private final JPanel inscricoesCards;
   private final JPanel areaConteudo;
@@ -33,9 +35,14 @@ public class PainelAluno extends JPanel {
   private String secaoAtual = "abertos";
 
   public PainelAluno(UniSelect uniSelect, Aluno aluno) {
+    this(uniSelect, aluno, () -> true);
+  }
+
+  public PainelAluno(UniSelect uniSelect, Aluno aluno, BooleanSupplier salvarAlteracoes) {
     super(new BorderLayout(8, 8));
     this.uniSelect = uniSelect;
     this.aluno = aluno;
+    this.salvarAlteracoes = salvarAlteracoes;
     setBackground(TemaUniSelect.FUNDO);
     setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
 
@@ -285,6 +292,7 @@ public class PainelAluno extends JPanel {
       selecionar.addActionListener(evento -> {
         try {
           entrevista.agendar(inscricao, horario);
+          salvarAlteracoes.getAsBoolean();
           atualizarCards();
           abrirDetalhes(inscricao);
         } catch (IllegalArgumentException | IllegalStateException erro) {
@@ -443,10 +451,12 @@ public class PainelAluno extends JPanel {
         "Inscrição", JOptionPane.ERROR_MESSAGE);
       return;
     }
+    boolean salvo = salvarAlteracoes.getAsBoolean();
     Inscricao inscricao = encontrarInscricao(processo);
     if (inscricao != null) {
       try {
         inscricao.enviarDocumentos(documentos.toArray(new String[0]));
+        salvo = salvarAlteracoes.getAsBoolean();
       } catch (IllegalArgumentException | IllegalStateException erro) {
         JOptionPane.showMessageDialog(this, erro.getMessage(),
           "Documentos da inscrição", JOptionPane.ERROR_MESSAGE);
@@ -454,11 +464,12 @@ public class PainelAluno extends JPanel {
       }
     }
     atualizarCards();
-    if (inscricao != null && inscricao.getStatus() == Inscricao.StatusIncricao.DESCLASSIFICADO) {
+    if (salvo && inscricao != null
+        && inscricao.getStatus() == Inscricao.StatusIncricao.DESCLASSIFICADO) {
       JOptionPane.showMessageDialog(this,
         "Inscrição registrada, mas o IRA informado está abaixo do mínimo exigido.",
         "Inscrição desclassificada", JOptionPane.WARNING_MESSAGE);
-    } else {
+    } else if (salvo) {
       JOptionPane.showMessageDialog(this, "Inscrição realizada com sucesso.");
     }
   }

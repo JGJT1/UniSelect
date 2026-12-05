@@ -15,6 +15,10 @@ abstract class Usuario {
     return this.email.equals(email) && this.senha.equals(senha);
   }
 
+  public int getId() {
+    return id;
+  }
+
   public String getNome() {
     return nome;
   }
