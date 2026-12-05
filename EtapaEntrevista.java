@@ -49,8 +49,8 @@ public class EtapaEntrevista extends Etapa {
         || inscricao.getProcessoSeletivo().getEtapaEntrevista() != this) {
       throw new IllegalArgumentException("A inscrição não pertence a este processo.");
     }
-    if (inscricao.getProcessoSeletivo().getStatus() != ProcessoSeletivo.StatusProcesso.ABERTO) {
-      throw new IllegalStateException("O processo não está aberto para agendamentos.");
+    if (!inscricao.getProcessoSeletivo().isAtivo()) {
+      throw new IllegalStateException("O processo não está em período de agendamento.");
     }
     if (!inscricao.isElegivelParaEntrevista()) {
       throw new IllegalStateException(
@@ -93,8 +93,8 @@ public class EtapaEntrevista extends Etapa {
     if (inscricao == null || !inscricao.isElegivelParaEntrevista()) {
       throw new IllegalStateException("O candidato não está aprovado para a etapa de entrevista.");
     }
-    if (inscricao.getProcessoSeletivo().getStatus() != ProcessoSeletivo.StatusProcesso.ABERTO) {
-      throw new IllegalStateException("O processo não está aberto para avaliações.");
+    if (!inscricao.getProcessoSeletivo().isAtivo()) {
+      throw new IllegalStateException("O processo não está em período de avaliação.");
     }
     if (getAgendamento(inscricao) == null) {
       throw new IllegalStateException("O candidato precisa ter um horário de entrevista reservado.");

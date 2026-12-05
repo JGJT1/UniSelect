@@ -224,7 +224,7 @@ public class MainFrame extends JFrame {
       subtituloCabecalho.setText("Acompanhe processos e inscrições");
       areaCentral.add(painelAluno, BorderLayout.CENTER);
       adicionarRotuloNavegacao("CANDIDATO");
-      adicionarBotaoNavegacao("Processos abertos", painelAluno::mostrarProcessosAbertos, true);
+      adicionarBotaoNavegacao("Processos seletivos", painelAluno::mostrarProcessos, true);
       adicionarBotaoNavegacao("Minhas inscrições", painelAluno::mostrarMinhasInscricoes, false);
       atualizarPerfil(aluno);
     } else if (selecao.usuario instanceof Avaliador) {

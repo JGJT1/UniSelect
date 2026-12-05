@@ -1,33 +1,47 @@
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 
 public class ProcessoSeletivo {
   enum StatusProcesso {
     AGENDADO,
     ABERTO,
+    EM_ANDAMENTO {
+      @Override
+      public String toString() {
+        return "EM ANDAMENTO";
+      }
+    },
     ENCERRADO
   }
+
+  private static final DateTimeFormatter FORMATO_DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
   private String titulo;
   private String descricao;
   private int vagas;
-  private StatusProcesso status;
   private Avaliador[] avaliadores = new Avaliador[10];
   private Etapa[] etapas = new Etapa[4];
   private Inscricao[] inscricoes = new Inscricao[10];
 
-  public ProcessoSeletivo(String titulo, String descricao, int vagas, Etapa[] etapas, StatusProcesso status, Avaliador avaliador){
+  public ProcessoSeletivo(String titulo, String descricao, int vagas, Etapa[] etapas,
+      Avaliador avaliador) {
     this.titulo = titulo;
     this.descricao = descricao;
     this.vagas = vagas;
     this.etapas = etapas;
-    this.status = status;
     this.avaliadores[0] = avaliador;
   }
 
+  @Deprecated
+  public ProcessoSeletivo(String titulo, String descricao, int vagas, Etapa[] etapas,
+      StatusProcesso status, Avaliador avaliador) {
+    this(titulo, descricao, vagas, etapas, avaliador);
+  }
+
   public void adicionarHorarioEntrevista(LocalDateTime dataHora) {
-    if (status != StatusProcesso.ABERTO) {
-      throw new IllegalStateException("Só é possível criar horários em um processo aberto.");
+    if (getStatus() == StatusProcesso.ENCERRADO) {
+      throw new IllegalStateException("Não é possível criar horários em um processo encerrado.");
     }
     EtapaEntrevista entrevista = getEtapaEntrevista();
     if (entrevista == null) {
@@ -78,8 +92,7 @@ public class ProcessoSeletivo {
       throw new IllegalArgumentException("O aluno é obrigatório para realizar a inscrição.");
     }
     if (!isInscricaoAberta()) {
-      throw new IllegalStateException(
-        "A inscrição só pode ser realizada enquanto a primeira etapa estiver acontecendo.");
+      throw new IllegalStateException(getMensagemInscricaoIndisponivel());
     }
     for (Inscricao inscricao : inscricoes) {
       if (inscricao != null && inscricao.getAluno().getEmail().equalsIgnoreCase(aluno.getEmail())) {
@@ -120,10 +133,66 @@ public class ProcessoSeletivo {
     this.vagas = vagas;
   }
   public StatusProcesso getStatus() {
-    return status;
+    Documentacao documentacao = getEtapaDocumentacao();
+    if (documentacao == null || documentacao.getDataInicio() == null
+        || documentacao.getDataFim() == null) {
+      return StatusProcesso.AGENDADO;
+    }
+
+    LocalDate hoje = DataSistema.hoje();
+    if (hoje.isBefore(documentacao.getDataInicio())) {
+      return StatusProcesso.AGENDADO;
+    }
+    if (!hoje.isAfter(documentacao.getDataFim())) {
+      return StatusProcesso.ABERTO;
+    }
+
+    LocalDate dataFimProcesso = getDataFim();
+    if (dataFimProcesso == null || hoje.isAfter(dataFimProcesso)) {
+      return StatusProcesso.ENCERRADO;
+    }
+    return StatusProcesso.EM_ANDAMENTO;
   }
-  public void setStatus(StatusProcesso status) {
-    this.status = status;
+
+  public boolean isAtivo() {
+    StatusProcesso statusAtual = getStatus();
+    return statusAtual == StatusProcesso.ABERTO
+      || statusAtual == StatusProcesso.EM_ANDAMENTO;
+  }
+
+  public LocalDate getDataInicio() {
+    Documentacao documentacao = getEtapaDocumentacao();
+    if (documentacao != null) {
+      return documentacao.getDataInicio();
+    }
+    LocalDate dataInicio = null;
+    for (Etapa etapa : etapas) {
+      if (etapa != null && etapa.getDataInicio() != null
+          && (dataInicio == null || etapa.getDataInicio().isBefore(dataInicio))) {
+        dataInicio = etapa.getDataInicio();
+      }
+    }
+    return dataInicio;
+  }
+
+  public LocalDate getDataFim() {
+    LocalDate dataFim = null;
+    for (Etapa etapa : etapas) {
+      if (etapa != null && etapa.getDataFim() != null
+          && (dataFim == null || etapa.getDataFim().isAfter(dataFim))) {
+        dataFim = etapa.getDataFim();
+      }
+    }
+    return dataFim;
+  }
+
+  public String getPeriodoFormatado() {
+    LocalDate dataInicio = getDataInicio();
+    LocalDate dataFim = getDataFim();
+    if (dataInicio == null || dataFim == null) {
+      return "Não definido";
+    }
+    return dataInicio.format(FORMATO_DATA) + " a " + dataFim.format(FORMATO_DATA);
   }
   public Etapa[] getEtapas(){
     return etapas;
@@ -159,12 +228,13 @@ public class ProcessoSeletivo {
   }
 
   public boolean isInscricaoAberta() {
-    if (status != StatusProcesso.ABERTO || etapas.length == 0 || etapas[0] == null) {
-      return false;
-    }
-    LocalDate hoje = DataSistema.hoje();
-    return !hoje.isBefore(etapas[0].getDataInicio())
-      && !hoje.isAfter(etapas[0].getDataFim());
+    return getStatus() == StatusProcesso.ABERTO;
+  }
+
+  public String getMensagemInscricaoIndisponivel() {
+    return getStatus() == StatusProcesso.AGENDADO
+      ? "Inscrições ainda não iniciadas."
+      : "Período de inscrições encerrado.";
   }
 
   public Documentacao getEtapaDocumentacao() {

@@ -52,4 +52,19 @@ final class TemaUniSelect {
     label.setForeground(TEXTO);
     label.setFont(label.getFont().deriveFont(Font.BOLD, 22f));
   }
+
+  static JLabel criarRotuloStatusProcesso(ProcessoSeletivo.StatusProcesso status) {
+    JLabel label = new JLabel("Status: " + status);
+    label.setFont(label.getFont().deriveFont(Font.BOLD));
+    if (status == ProcessoSeletivo.StatusProcesso.ABERTO) {
+      label.setForeground(new Color(0x18, 0x7A, 0x4B));
+    } else if (status == ProcessoSeletivo.StatusProcesso.AGENDADO) {
+      label.setForeground(new Color(0x9A, 0x67, 0x00));
+    } else if (status == ProcessoSeletivo.StatusProcesso.EM_ANDAMENTO) {
+      label.setForeground(ROXO);
+    } else {
+      label.setForeground(TEXTO_SECUNDARIO);
+    }
+    return label;
+  }
 }

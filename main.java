@@ -43,8 +43,7 @@ public class Main {
       "Processo de Bolsas",
       "Processo aberto para teste da interface.",
       2,
-      new Etapa[] {documentacao, entrevista},
-      ProcessoSeletivo.StatusProcesso.ABERTO
+      new Etapa[] {documentacao, entrevista}
     );
     uniSelect.addProcesso(processo);
     MainFrame.abrir(uniSelect);

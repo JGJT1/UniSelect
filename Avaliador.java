@@ -5,11 +5,18 @@ public class Avaliador extends Usuario {
     super(nome, email, senha);
   }
 
-  public ProcessoSeletivo criarProcessoSeletivo(String titulo, String descricao, int vagas, Etapa[] etapas, ProcessoSeletivo.StatusProcesso status){
-    ProcessoSeletivo processo = new ProcessoSeletivo(titulo, descricao, vagas, etapas, status, this);
+  public ProcessoSeletivo criarProcessoSeletivo(
+      String titulo, String descricao, int vagas, Etapa[] etapas) {
+    ProcessoSeletivo processo = new ProcessoSeletivo(titulo, descricao, vagas, etapas, this);
 
     appendProcesso(processo);
     return processo;
+  }
+
+  @Deprecated
+  public ProcessoSeletivo criarProcessoSeletivo(String titulo, String descricao, int vagas,
+      Etapa[] etapas, ProcessoSeletivo.StatusProcesso status) {
+    return criarProcessoSeletivo(titulo, descricao, vagas, etapas);
   }
 
   public void adicionarAvaliador(Avaliador avaliador, ProcessoSeletivo processo){
@@ -38,8 +45,8 @@ public class Avaliador extends Usuario {
       throw new IllegalArgumentException("A inscrição é obrigatória para avaliar a documentação.");
     }
     ProcessoSeletivo processo = inscricao.getProcessoSeletivo();
-    if (processo.getStatus() != ProcessoSeletivo.StatusProcesso.ABERTO) {
-      throw new IllegalStateException("O processo não está aberto para avaliações.");
+    if (!processo.isAtivo()) {
+      throw new IllegalStateException("O processo não está em período de avaliação.");
     }
     if (processo.getEtapaDocumentacao() == null) {
       throw new IllegalStateException("O processo não possui etapa de Documentação.");

@@ -45,8 +45,8 @@ public class PainelAluno extends JPanel {
     inscricoesCards = criarPainelCards();
     layoutSecoes = new CardLayout();
     areaSecoes = new JPanel(layoutSecoes);
-    areaSecoes.add(criarSecao("Processos abertos",
-      "Oportunidades disponíveis durante o período de inscrição.",
+    areaSecoes.add(criarSecao("Processos seletivos",
+      "Acompanhe os períodos e inscreva-se enquanto a etapa de Documentação estiver aberta.",
       processosCards), "abertos");
     areaSecoes.add(criarSecao("Minhas inscrições",
       "Acompanhe o status dos processos em que você se inscreveu.", inscricoesCards),
@@ -92,18 +92,26 @@ public class PainelAluno extends JPanel {
 
   private void atualizarCards() {
     processosCards.removeAll();
-    for (ProcessoSeletivo processo : processosAbertos()) {
+    for (ProcessoSeletivo processo : processosVisiveis()) {
       CartaoArredondado cartao = criarCartaoBase();
       JPanel dados = dadosProcesso(processo);
       cartao.add(dados, BorderLayout.CENTER);
-      JButton inscrever = criarBotao("Inscrever-se");
-      TemaUniSelect.estilizarBotaoPrimario(inscrever);
-      inscrever.addActionListener(evento -> inscreverNoProcesso(processo));
+      boolean jaInscrito = encontrarInscricao(processo) != null;
+      JButton inscrever = criarBotao(jaInscrito ? "Inscrição realizada" : "Inscrever-se");
+      if (processo.isInscricaoAberta() && !jaInscrito) {
+        TemaUniSelect.estilizarBotaoPrimario(inscrever);
+        inscrever.addActionListener(evento -> inscreverNoProcesso(processo));
+      } else {
+        inscrever.setEnabled(false);
+        dados.add(new JLabel(jaInscrito
+          ? "Você já está inscrito neste processo."
+          : processo.getMensagemInscricaoIndisponivel()));
+      }
       cartao.add(inscrever, BorderLayout.SOUTH);
       processosCards.add(cartao);
     }
     if (processosCards.getComponentCount() == 0) {
-      processosCards.add(new JLabel("Nenhum processo aberto."));
+      processosCards.add(new JLabel("Nenhum processo seletivo cadastrado."));
     }
 
     inscricoesCards.removeAll();
@@ -135,7 +143,8 @@ public class PainelAluno extends JPanel {
     dados.add(new JLabel("<html><font color='#667085'>"
       + quebrarTexto(descricao(processo), 42) + "</font></html>"));
     dados.add(new JLabel("Vagas disponíveis: " + processo.getVagas()));
-    dados.add(new JLabel("Status: " + processo.getStatus()));
+    dados.add(new JLabel("Período: " + processo.getPeriodoFormatado()));
+    dados.add(TemaUniSelect.criarRotuloStatusProcesso(processo.getStatus()));
     return dados;
   }
 
@@ -240,7 +249,7 @@ public class PainelAluno extends JPanel {
         + agendamentoAtual.getDataHora().format(FORMATO_DATA_HORA)));
     }
 
-    if (processo.getStatus() != ProcessoSeletivo.StatusProcesso.ABERTO) {
+    if (!processo.isAtivo()) {
       painel.add(new JLabel("O processo está encerrado; os horários não podem ser alterados."));
       return painel;
     }
@@ -344,7 +353,7 @@ public class PainelAluno extends JPanel {
     painel.repaint();
   }
 
-  public void mostrarProcessosAbertos() {
+  public void mostrarProcessos() {
     mostrarSecao("abertos");
   }
 
@@ -401,7 +410,7 @@ public class PainelAluno extends JPanel {
     }
     if (!processo.isInscricaoAberta()) {
       JOptionPane.showMessageDialog(this,
-        "A inscrição só pode ser realizada enquanto a primeira etapa estiver acontecendo.",
+        processo.getMensagemInscricaoIndisponivel(),
         "Inscrição", JOptionPane.ERROR_MESSAGE);
       return;
     }
@@ -454,12 +463,10 @@ public class PainelAluno extends JPanel {
     }
   }
 
-  private List<ProcessoSeletivo> processosAbertos() {
+  private List<ProcessoSeletivo> processosVisiveis() {
     List<ProcessoSeletivo> processos = new ArrayList<>();
     for (ProcessoSeletivo processo : uniSelect.getProcessos()) {
-      if (processo.getStatus() == ProcessoSeletivo.StatusProcesso.ABERTO) {
-        processos.add(processo);
-      }
+      processos.add(processo);
     }
     return processos;
   }

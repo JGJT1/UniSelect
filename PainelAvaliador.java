@@ -23,6 +23,7 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JTabbedPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 
@@ -113,7 +114,8 @@ public class PainelAvaliador extends JPanel {
       dados.add(new JLabel("<html><font color='#667085'>"
         + quebrarTexto(descricao(processo), 42) + "</font></html>"));
       dados.add(new JLabel("Vagas: " + processo.getVagas()));
-      dados.add(new JLabel("Status: " + processo.getStatus()));
+      dados.add(new JLabel("Período: " + processo.getPeriodoFormatado()));
+      dados.add(TemaUniSelect.criarRotuloStatusProcesso(processo.getStatus()));
       cartao.add(dados, BorderLayout.CENTER);
       JButton entrar = criarBotao("Entrar no processo");
       TemaUniSelect.estilizarBotaoPrimario(entrar);
@@ -147,6 +149,7 @@ public class PainelAvaliador extends JPanel {
     conteudo.add(new JLabel("Descrição: " + descricao(processo)));
     conteudo.add(new JLabel("Vagas: " + processo.getVagas()
       + " | Status: " + processo.getStatus()));
+    conteudo.add(new JLabel("Período: " + processo.getPeriodoFormatado()));
     conteudo.add(criarEtapas(processo));
     Etapa etapaAtual = processo.getEtapaAtual();
     if (etapaAtual == null) {
@@ -169,10 +172,10 @@ public class PainelAvaliador extends JPanel {
     if (!encontrou) {
       conteudo.add(new JLabel("Nenhuma inscrição recebida."));
     }
-    JScrollPane rolagem = new JScrollPane(conteudo);
-    rolagem.setBorder(BorderFactory.createEmptyBorder());
-    rolagem.getViewport().setBackground(TemaUniSelect.FUNDO);
-    detalhes.add(rolagem, BorderLayout.CENTER);
+    JTabbedPane abas = new JTabbedPane();
+    abas.addTab("Gestão do processo", criarRolagem(conteudo));
+    abas.addTab("Ranking e notas finais", criarRolagem(criarPainelRanking(processo)));
+    detalhes.add(abas, BorderLayout.CENTER);
     removerCard(areaConteudo, "processo");
     detalhes.setName("processo");
     areaConteudo.add(detalhes, "processo");
@@ -225,6 +228,94 @@ public class PainelAvaliador extends JPanel {
     return painel;
   }
 
+  private JPanel criarPainelRanking(ProcessoSeletivo processo) {
+    JPanel painel = new JPanel();
+    painel.setBackground(TemaUniSelect.FUNDO);
+    painel.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+    painel.setLayout(new BoxLayout(painel, BoxLayout.Y_AXIS));
+
+    List<Inscricao> ranking = new ArrayList<>();
+    for (Inscricao inscricao : processo.getInscricoes()) {
+      if (inscricao != null) {
+        ranking.add(inscricao);
+      }
+    }
+    ranking.sort((esquerda, direita) -> {
+      Double notaEsquerda = esquerda.getNotaFinal();
+      Double notaDireita = direita.getNotaFinal();
+      if (notaEsquerda == null && notaDireita != null) {
+        return 1;
+      }
+      if (notaEsquerda != null && notaDireita == null) {
+        return -1;
+      }
+      if (notaEsquerda != null) {
+        int comparacaoNotas = Double.compare(notaDireita, notaEsquerda);
+        if (comparacaoNotas != 0) {
+          return comparacaoNotas;
+        }
+      }
+      return esquerda.getAluno().getNome().compareToIgnoreCase(direita.getAluno().getNome());
+    });
+
+    JPanel cabecalho = new JPanel(new GridLayout(1, 4, 8, 0));
+    cabecalho.setBackground(TemaUniSelect.ROXO_CLARO);
+    cabecalho.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+    cabecalho.add(new JLabel("Posição"));
+    cabecalho.add(new JLabel("Candidato"));
+    cabecalho.add(new JLabel("Notas parciais"));
+    cabecalho.add(new JLabel("Nota final"));
+    painel.add(cabecalho);
+
+    if (ranking.isEmpty()) {
+      painel.add(new JLabel("Ainda não há candidatos inscritos."));
+      return painel;
+    }
+
+    for (int indice = 0; indice < ranking.size(); indice++) {
+      Inscricao inscricao = ranking.get(indice);
+      JPanel linha = new JPanel(new GridLayout(1, 4, 8, 0));
+      linha.setBackground(TemaUniSelect.BRANCO);
+      linha.setBorder(BorderFactory.createCompoundBorder(
+        BorderFactory.createLineBorder(TemaUniSelect.BORDA),
+        BorderFactory.createEmptyBorder(10, 10, 10, 10)
+      ));
+      linha.add(new JLabel((indice + 1) + "º"));
+      linha.add(new JLabel(inscricao.getAluno().getNome()));
+      JLabel notasParciais = new JLabel(textoNotasParciais(inscricao, processo));
+      notasParciais.setToolTipText(notasParciais.getText());
+      linha.add(notasParciais);
+      linha.add(new JLabel(textoNotaFinal(inscricao)));
+      linha.setAlignmentX(LEFT_ALIGNMENT);
+      painel.add(linha);
+      painel.add(javax.swing.Box.createVerticalStrut(6));
+    }
+    return painel;
+  }
+
+  private String textoNotasParciais(Inscricao inscricao, ProcessoSeletivo processo) {
+    StringBuilder texto = new StringBuilder();
+    for (Etapa etapa : processo.getEtapas()) {
+      if (etapa == null) {
+        continue;
+      }
+      if (texto.length() > 0) {
+        texto.append(" | ");
+      }
+      texto.append(etapa.getNome()).append(": ");
+      Double nota = inscricao.getNotaEtapa(etapa);
+      texto.append(nota == null ? "—" : String.format("%.2f", nota));
+    }
+    return texto.length() == 0 ? "—" : texto.toString();
+  }
+
+  private JScrollPane criarRolagem(java.awt.Component conteudo) {
+    JScrollPane rolagem = new JScrollPane(conteudo);
+    rolagem.setBorder(BorderFactory.createEmptyBorder());
+    rolagem.getViewport().setBackground(TemaUniSelect.FUNDO);
+    return rolagem;
+  }
+
   private JPanel criarPainelAgendamentos(ProcessoSeletivo processo) {
     EtapaEntrevista entrevista = processo.getEtapaEntrevista();
     JPanel painel = new JPanel(new BorderLayout(8, 8));
@@ -240,7 +331,7 @@ public class PainelAvaliador extends JPanel {
     conteudo.add(new JLabel("Horários da entrevista: "
       + entrevista.getDataInicioFormatada() + " até " + entrevista.getDataFimFormatada()));
 
-    if (processo.getStatus() == ProcessoSeletivo.StatusProcesso.ABERTO) {
+    if (processo.getStatus() != ProcessoSeletivo.StatusProcesso.ENCERRADO) {
       JPanel formulario = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
       formulario.setOpaque(false);
       JTextField dataHora = new JTextField(16);
@@ -296,19 +387,27 @@ public class PainelAvaliador extends JPanel {
     dados.add(new JLabel("Status: " + inscricao.getStatus()));
     dados.add(new JLabel("Documentos enviados: " + documentosEnviados(inscricao)));
     dados.add(new JLabel("Nota final: " + textoNotaFinal(inscricao)));
-    if (processo.getStatus() != ProcessoSeletivo.StatusProcesso.ABERTO) {
-      dados.add(new JLabel("Processo encerrado; avaliações indisponíveis."));
+    if (!processo.isAtivo()) {
+      dados.add(new JLabel(processo.getStatus() == ProcessoSeletivo.StatusProcesso.AGENDADO
+        ? "O processo ainda não começou; avaliações indisponíveis."
+        : "Processo encerrado; avaliações indisponíveis."));
       cartao.add(dados, BorderLayout.CENTER);
       return cartao;
     }
     cartao.add(dados, BorderLayout.CENTER);
-    if (etapaAtual instanceof Documentacao && todosDocumentosEnviados(inscricao, processo)) {
+    Documentacao documentacao = processo.getEtapaDocumentacao();
+    boolean documentosProntos = documentacao != null
+      && todosDocumentosEnviados(inscricao, processo);
+    boolean etapaDocumentacaoDisponivel = etapaAtual instanceof Documentacao
+      || (etapaAtual instanceof EtapaEntrevista
+        && documentacao != null && inscricao.getNotaEtapa(documentacao) == null);
+    if (documentosProntos && etapaDocumentacaoDisponivel) {
       if (inscricao.getStatus() == Inscricao.StatusIncricao.DESCLASSIFICADO) {
         dados.add(new JLabel("Desclassificado nos critérios da etapa de documentação."));
       } else {
         JButton avaliar = criarBotao("Avaliar documentos");
         TemaUniSelect.estilizarBotaoPrimario(avaliar);
-        avaliar.addActionListener(evento -> abrirAvaliacao(inscricao, processo));
+        avaliar.addActionListener(evento -> abrirAvaliacaoDocumentacao(inscricao, processo));
         cartao.add(avaliar, BorderLayout.SOUTH);
       }
     } else if (etapaAtual instanceof EtapaEntrevista) {
@@ -346,6 +445,10 @@ public class PainelAvaliador extends JPanel {
       return;
     }
 
+    abrirAvaliacaoDocumentacao(inscricao, processo);
+  }
+
+  private void abrirAvaliacaoDocumentacao(Inscricao inscricao, ProcessoSeletivo processo) {
     JPanel avaliacao = new JPanel(new BorderLayout(12, 12));
     avaliacao.setBackground(Color.WHITE);
     avaliacao.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
@@ -647,7 +750,7 @@ public class PainelAvaliador extends JPanel {
       : new Etapa[] {documentacao, entrevista};
     ProcessoSeletivo processo = avaliador.criarProcessoSeletivo(
       titulo.getText().trim(), descricao.getText().trim(), quantidade,
-      etapas, ProcessoSeletivo.StatusProcesso.ABERTO
+      etapas
     );
     uniSelect.addProcesso(processo);
     titulo.setText("");
@@ -664,7 +767,7 @@ public class PainelAvaliador extends JPanel {
     private final JTextField notaMinima = new JTextField("7.0", 8);
     private final JTextField iraMinima = new JTextField("7.0", 8);
     private final JTextField dataInicio = new JTextField(
-      DataSistema.hoje().minusDays(1).format(FORMATO_DATA_ENTRADA), 10);
+      DataSistema.hoje().plusDays(1).format(FORMATO_DATA_ENTRADA), 10);
     private final JTextField dataFim = new JTextField(
       DataSistema.hoje().plusDays(30).format(FORMATO_DATA_ENTRADA), 10);
     private final JCheckBox incluirIra = new JCheckBox("IRA", true);
@@ -764,7 +867,7 @@ public class PainelAvaliador extends JPanel {
       peso.setText("60.0");
       notaMinima.setText("7.0");
       iraMinima.setText("7.0");
-      dataInicio.setText(DataSistema.hoje().minusDays(1).format(FORMATO_DATA_ENTRADA));
+      dataInicio.setText(DataSistema.hoje().plusDays(1).format(FORMATO_DATA_ENTRADA));
       dataFim.setText(DataSistema.hoje().plusDays(30).format(FORMATO_DATA_ENTRADA));
       incluirIra.setSelected(true);
       incluirHistorico.setSelected(true);
@@ -928,6 +1031,9 @@ public class PainelAvaliador extends JPanel {
   }
 
   private String textoNotaFinal(Inscricao inscricao) {
+    if (inscricao.getStatus() == Inscricao.StatusIncricao.DESCLASSIFICADO) {
+      return "Desclassificado";
+    }
     Double nota = inscricao.getNotaFinal();
     return nota == null ? "Aguardando avaliações completas" : String.format("%.2f", nota);
   }
