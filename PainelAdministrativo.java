@@ -253,6 +253,14 @@ public class PainelAdministrativo extends JPanel {
         "Vínculo de avaliador", JOptionPane.WARNING_MESSAGE);
       return;
     }
+    for (Avaliador vinculado : processo.getAvaliadores()) {
+      if (vinculado == avaliador) {
+        JOptionPane.showMessageDialog(this,
+          "Este avaliador já está vinculado a este processo.",
+          "Vínculo de avaliador", JOptionPane.WARNING_MESSAGE);
+        return;
+      }
+    }
     processo.addAvaliador(avaliador);
     atualizarVinculos();
     if (salvarAlteracoes.getAsBoolean()) {

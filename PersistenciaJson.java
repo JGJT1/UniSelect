@@ -74,7 +74,7 @@ public final class PersistenciaJson {
   }
 
   private static Path arquivoPadrao() {
-    return Paths.get(System.getProperty("user.home"), ".uniselect", "dados.json");
+    return Paths.get(System.getProperty("user.dir"), "dados.json");
   }
 
   private static Estado criarEstado(UniSelect uniSelect) throws IOException {
